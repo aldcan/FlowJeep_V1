@@ -187,10 +187,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
       await registerJeepney({
         id: newJeepneyId.trim().toUpperCase(),
         plateNumber: newJeepneyPlate.trim().toUpperCase(),
+        cooperative: 'MAVANODA',
+        isAircon: false,
+        standingAllowed: false,
         model: newJeepneyModel.trim(),
-        capacity: parseInt(newJeepneyCapacity, 10) || 22,
+        totalSeats: parseInt(newJeepneyCapacity, 10) || 22,
         assignedRouteId: newJeepneyRoute,
-        status: 'OUT_OF_SERVICE',
+        status: 'MAINTENANCE',
         createdAt: Date.now(),
       });
       showFeedback(`Vehicle ${newJeepneyPlate} registered successfully.`);
@@ -211,11 +214,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
     try {
       await registerDevice({
         deviceId: newDeviceId.trim().toUpperCase(),
-        ipAddress: newDeviceIp.trim() || '192.168.100.173',
-        model: newDeviceModel.trim(),
-        status: 'ONLINE',
+        jeepneyId: '',
+        firmwareVersion: '1.0.0',
+        esp32CamIp: newDeviceIp.trim() || '192.168.100.173',
+        cameraStatus: 'STANDBY',
+        dualBeamStatus: 'CONNECTED',
         lastHeartbeat: Date.now(),
-        registeredAt: Date.now(),
       });
       showFeedback(`Device ${newDeviceId} registered.`);
       setNewDeviceId('');
@@ -249,7 +253,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
               </span>
             </div>
             <p className="text-[10.5px] text-slate-400 truncate max-w-[170px]">
-              {user?.displayName || user?.name || user?.email || 'Fleet Administrator'}
+              {user?.name || user?.email || 'Fleet Administrator'}
             </p>
           </div>
         </div>
@@ -393,7 +397,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500">
-                          {jp.model || 'Modern PUV'} &bull; Cap: {jp.capacity || 22} seats
+                          {jp.model || 'Modern PUV'} &bull; Cap: {jp.totalSeats || 22} seats
                         </p>
                       </div>
 
@@ -401,7 +405,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
                       {tel && (
                         <div className="text-right">
                           <div className="text-xs font-bold font-mono text-slate-800">
-                            {tel.currentPassengerCount ?? 0} / {jp.capacity || 22} pax
+                            {tel.occupiedSeats ?? 0} / {jp.totalSeats || 22} pax
                           </div>
                           <span className="text-[9.5px] text-slate-400 font-mono">
                             {tel.speedKmh ? `${Math.round(tel.speedKmh)} km/h` : '0 km/h'}
@@ -414,7 +418,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
                     <div className="flex items-center space-x-1.5 text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100">
                       <MapPin className="w-3.5 h-3.5 text-red-600 shrink-0" />
                       <span className="font-semibold text-slate-800 truncate">
-                        {route ? `${route.code}: ${route.name}` : jp.assignedRouteId || 'No Route'}
+                        {route ? `${route.routeCode}: ${route.name}` : jp.assignedRouteId || 'No Route'}
                       </span>
                     </div>
 
@@ -522,7 +526,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
                             </option>
                             {devices.map((dev) => (
                               <option key={dev.deviceId} value={dev.deviceId}>
-                                {dev.deviceId} ({dev.ipAddress || 'LAN'})
+                                {dev.deviceId} ({dev.esp32CamIp || 'LAN'})
                               </option>
                             ))}
                           </select>
@@ -642,7 +646,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
                         </h3>
                       </div>
                       <p className="text-xs text-slate-500 font-medium mt-0.5">
-                        {dev.model || 'ESP32-CAM AI Vision'} &bull; IP: {dev.ipAddress || '192.168.100.173'}
+                        v{dev.firmwareVersion || '1.0.0'} &bull; IP: {dev.esp32CamIp || '192.168.100.173'}
                       </p>
                     </div>
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
@@ -715,7 +719,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
                       <div>
                         <span className="text-[10px] text-slate-400 block">Occupancy</span>
                         <span className="font-bold font-mono text-slate-800">
-                          {tel?.currentPassengerCount ?? 0} / {jp.capacity || 22}
+                          {tel?.occupiedSeats ?? 0} / {jp.totalSeats || 22}
                         </span>
                       </div>
                       <div>
@@ -885,7 +889,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ user, onLogout }) => {
                 >
                   {routes.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.code} - {r.name}
+                      {r.routeCode} - {r.name}
                     </option>
                   ))}
                 </select>

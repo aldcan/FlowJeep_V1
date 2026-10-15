@@ -1,24 +1,28 @@
 import React, { useState } from 'react';
-import { Home, Route as RouteIcon, MapPin, User, Sparkles } from 'lucide-react';
+import { Home, Map as MapIcon, BarChart2, User, Users } from 'lucide-react';
 import { FlowJeepUser } from '../types/user';
 import { OperatorDashboardView } from './operator/OperatorDashboardView';
+import { OperatorMapScreen } from './operator/OperatorMapScreen';
 import { OperatorLiveTrackingView } from './operator/OperatorLiveTrackingView';
 import { OperatorPassengerLoadView } from './operator/OperatorPassengerLoadView';
 import { OperatorDemandMapView } from './operator/OperatorDemandMapView';
 import { OperatorSettingsView } from './operator/OperatorSettingsView';
 import { OperatorSplashScreen } from './operator/OperatorSplashScreen';
+import { ForecastScreen } from './forecast/ForecastScreen';
+import { OperatorAccountManagementScreen } from './operator/OperatorAccountManagementScreen';
 
 interface OperatorInterfaceProps {
   user?: FlowJeepUser | null;
   onLogout?: () => void;
 }
 
-type OperatorTab = 'dashboard' | 'routes' | 'map' | 'profile';
+export type OperatorTab = 'dashboard' | 'map' | 'forecast' | 'accounts' | 'profile';
 type OperatorSubView = 'none' | 'tracking' | 'passenger_load';
 
 export const OperatorInterface: React.FC<OperatorInterfaceProps> = ({ user, onLogout }) => {
   const [activeTab, setActiveTab] = useState<OperatorTab>('dashboard');
   const [activeSubView, setActiveSubView] = useState<OperatorSubView>('none');
+  const [selectedJeepneyId, setSelectedJeepneyId] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<{ id: string; code: string; name: string }>({
     id: 'route-1',
     code: 'Route 1',
@@ -34,7 +38,15 @@ export const OperatorInterface: React.FC<OperatorInterfaceProps> = ({ user, onLo
     } else {
       setSelectedRoute({ id: 'route-1', code: 'Route 1', name: 'Baclaran – Monumento' });
     }
-    setActiveSubView('tracking');
+    setActiveTab('map');
+  };
+
+  const handleSelectJeepneyFromDashboard = (jeepneyId: string, routeId?: string) => {
+    setSelectedJeepneyId(jeepneyId);
+    if (routeId) {
+      handleSelectRoute(routeId);
+    }
+    setActiveTab('map');
   };
 
   if (showSplash) {
@@ -67,24 +79,33 @@ export const OperatorInterface: React.FC<OperatorInterfaceProps> = ({ user, onLo
               <OperatorDashboardView
                 user={user}
                 onSelectRoute={handleSelectRoute}
-                onNavigateTab={(tab) => {
-                  setActiveTab(tab);
+                onSelectJeepney={(jId, rId) => handleSelectJeepneyFromDashboard(jId, rId)}
+                onNavigateTab={(tab: any) => {
+                  if (tab === 'routes') setActiveTab('map');
+                  else setActiveTab(tab);
                   setActiveSubView('none');
                 }}
               />
             )}
 
-            {activeTab === 'routes' && (
-              <OperatorLiveTrackingView
-                onBack={() => setActiveTab('dashboard')}
-                onOpenPassengerLoad={() => setActiveSubView('passenger_load')}
-                routeCode={selectedRoute.code}
-                routeName={selectedRoute.name}
+            {activeTab === 'map' && (
+              <OperatorMapScreen
+                initialJeepneyId={selectedJeepneyId}
+                initialRouteId={selectedRoute.id}
+                onSelectJeepney={(jId) => setSelectedJeepneyId(jId)}
               />
             )}
 
-            {activeTab === 'map' && (
-              <OperatorDemandMapView onBack={() => setActiveTab('dashboard')} />
+            {activeTab === 'forecast' && (
+              <div className="w-full h-full overflow-y-auto no-scrollbar">
+                <ForecastScreen
+                  userPickupName={selectedRoute.name || "Baclaran – Monumento Corridor"}
+                />
+              </div>
+            )}
+
+            {activeTab === 'accounts' && (
+              <OperatorAccountManagementScreen />
             )}
 
             {activeTab === 'profile' && (
@@ -98,71 +119,178 @@ export const OperatorInterface: React.FC<OperatorInterfaceProps> = ({ user, onLo
         )}
       </div>
 
-      {/* Fixed Bottom Navigation Bar (Screens 3-7) - visible when not in deep subview */}
+      {/* 
+        Bottom Navigation Bar (4 Tabs)
+        Exactly matching Driver navigation bar:
+        - Dashboard
+        - Map
+        - Forecast
+        - Profile
+      */}
       {activeSubView === 'none' && (
-        <nav className="bg-white border-t border-slate-200/90 px-6 py-2 flex items-center justify-around shrink-0 z-30 shadow-xs">
-          {/* 1. Dashboard Tab */}
+        <nav
+          className="w-full h-16 bg-white border-t border-slate-200/90 grid grid-cols-5 items-center z-[1001] px-1 shrink-0 shadow-xs"
+          role="navigation"
+          aria-label="Operator Navigation"
+        >
+          {/* Tab 1: Dashboard */}
           <button
+            type="button"
             onClick={() => {
               setActiveTab('dashboard');
               setActiveSubView('none');
             }}
-            className={`flex flex-col items-center py-1 transition cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'text-[#DC2626] font-semibold'
-                : 'text-slate-400 hover:text-slate-600'
-            }`}
+            className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer group"
+            aria-label="Dashboard"
+            aria-selected={activeTab === 'dashboard'}
           >
-            <Home className="w-5 h-5 mb-0.5" />
-            <span className="text-[10px] leading-tight">Dashboard</span>
+            <Home
+              className={`w-5 h-5 transition-colors ${
+                activeTab === 'dashboard'
+                  ? 'text-[#800020]'
+                  : 'text-slate-400 group-hover:text-slate-600'
+              }`}
+            />
+            <span
+              className={`text-[10px] mt-0.5 tracking-tight transition-colors ${
+                activeTab === 'dashboard'
+                  ? 'font-bold text-[#800020]'
+                  : 'font-medium text-slate-400 group-hover:text-slate-600'
+              }`}
+            >
+              Dashboard
+            </span>
+            {activeTab === 'dashboard' && (
+              <div className="w-5 h-[2.5px] bg-[#800020] rounded-full mx-auto mt-0.5 animate-in fade-in duration-150" />
+            )}
           </button>
 
-          {/* 2. Routes Tab */}
+          {/* Tab 2: Map */}
           <button
-            onClick={() => {
-              setActiveTab('routes');
-              setActiveSubView('none');
-            }}
-            className={`flex flex-col items-center py-1 transition cursor-pointer ${
-              activeTab === 'routes'
-                ? 'text-[#DC2626] font-semibold'
-                : 'text-slate-400 hover:text-slate-600'
-            }`}
-          >
-            <RouteIcon className="w-5 h-5 mb-0.5" />
-            <span className="text-[10px] leading-tight">Routes</span>
-          </button>
-
-          {/* 3. Map Tab (Demand Map) */}
-          <button
+            type="button"
             onClick={() => {
               setActiveTab('map');
               setActiveSubView('none');
             }}
-            className={`flex flex-col items-center py-1 transition cursor-pointer ${
-              activeTab === 'map'
-                ? 'text-[#DC2626] font-semibold'
-                : 'text-slate-400 hover:text-slate-600'
-            }`}
+            className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer group"
+            aria-label="Map"
+            aria-selected={activeTab === 'map'}
           >
-            <MapPin className="w-5 h-5 mb-0.5" />
-            <span className="text-[10px] leading-tight">Map</span>
+            <MapIcon
+              className={`w-5 h-5 transition-colors ${
+                activeTab === 'map'
+                  ? 'text-[#800020]'
+                  : 'text-slate-400 group-hover:text-slate-600'
+              }`}
+            />
+            <span
+              className={`text-[10px] mt-0.5 tracking-tight transition-colors ${
+                activeTab === 'map'
+                  ? 'font-bold text-[#800020]'
+                  : 'font-medium text-slate-400 group-hover:text-slate-600'
+              }`}
+            >
+              Map
+            </span>
+            {activeTab === 'map' && (
+              <div className="w-5 h-[2.5px] bg-[#800020] rounded-full mx-auto mt-0.5 animate-in fade-in duration-150" />
+            )}
           </button>
 
-          {/* 4. Profile / Settings Tab */}
+          {/* Tab 3: Forecast */}
           <button
+            type="button"
+            onClick={() => {
+              setActiveTab('forecast');
+              setActiveSubView('none');
+            }}
+            className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer group"
+            aria-label="Forecast"
+            aria-selected={activeTab === 'forecast'}
+          >
+            <BarChart2
+              className={`w-5 h-5 transition-colors ${
+                activeTab === 'forecast'
+                  ? 'text-[#800020]'
+                  : 'text-slate-400 group-hover:text-slate-600'
+              }`}
+            />
+            <span
+              className={`text-[10px] mt-0.5 tracking-tight transition-colors ${
+                activeTab === 'forecast'
+                  ? 'font-bold text-[#800020]'
+                  : 'font-medium text-slate-400 group-hover:text-slate-600'
+              }`}
+            >
+              Forecast
+            </span>
+            {activeTab === 'forecast' && (
+              <div className="w-5 h-[2.5px] bg-[#800020] rounded-full mx-auto mt-0.5 animate-in fade-in duration-150" />
+            )}
+          </button>
+
+          {/* Tab 4: Accounts & Assets */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('accounts');
+              setActiveSubView('none');
+            }}
+            className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer group"
+            aria-label="Accounts"
+            aria-selected={activeTab === 'accounts'}
+          >
+            <Users
+              className={`w-5 h-5 transition-colors ${
+                activeTab === 'accounts'
+                  ? 'text-[#800020]'
+                  : 'text-slate-400 group-hover:text-slate-600'
+              }`}
+            />
+            <span
+              className={`text-[10px] mt-0.5 tracking-tight transition-colors ${
+                activeTab === 'accounts'
+                  ? 'font-bold text-[#800020]'
+                  : 'font-medium text-slate-400 group-hover:text-slate-600'
+              }`}
+            >
+              Accounts
+            </span>
+            {activeTab === 'accounts' && (
+              <div className="w-5 h-[2.5px] bg-[#800020] rounded-full mx-auto mt-0.5 animate-in fade-in duration-150" />
+            )}
+          </button>
+
+          {/* Tab 5: Profile */}
+          <button
+            type="button"
             onClick={() => {
               setActiveTab('profile');
               setActiveSubView('none');
             }}
-            className={`flex flex-col items-center py-1 transition cursor-pointer ${
-              activeTab === 'profile'
-                ? 'text-[#DC2626] font-semibold'
-                : 'text-slate-400 hover:text-slate-600'
-            }`}
+            className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer group"
+            aria-label="Profile"
+            aria-selected={activeTab === 'profile'}
           >
-            <User className="w-5 h-5 mb-0.5" />
-            <span className="text-[10px] leading-tight">Profile</span>
+            <User
+              className={`w-5 h-5 transition-colors ${
+                activeTab === 'profile'
+                  ? 'text-[#800020]'
+                  : 'text-slate-400 group-hover:text-slate-600'
+              }`}
+            />
+            <span
+              className={`text-[10px] mt-0.5 tracking-tight transition-colors ${
+                activeTab === 'profile'
+                  ? 'font-bold text-[#800020]'
+                  : 'font-medium text-slate-400 group-hover:text-slate-600'
+              }`}
+            >
+              Profile
+            </span>
+            {activeTab === 'profile' && (
+              <div className="w-5 h-[2.5px] bg-[#800020] rounded-full mx-auto mt-0.5 animate-in fade-in duration-150" />
+            )}
           </button>
         </nav>
       )}

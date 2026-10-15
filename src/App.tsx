@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AuthScreen } from './components/AuthScreen';
 import { MainInterface } from './components/MainInterface';
-import { OperatorBlankScreen } from './components/operator/OperatorBlankScreen';
+import { OperatorInterface } from './components/OperatorInterface';
 import { DriverInterface } from './components/driver/DriverInterface';
 import { AuthUser } from './types/auth';
 import { logoutUser } from './services/authService';
@@ -26,7 +26,10 @@ export default function App() {
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          if (parsed && (parsed.role === 'commuter' || parsed.isGuest || parsed.role === 'driver' || parsed.role === 'admin' || parsed.role === 'operator')) {
+          if (parsed) {
+            if (parsed.email && (parsed.email.toLowerCase().includes('operator') || parsed.email.toLowerCase().includes('admin'))) {
+              parsed.role = 'operator';
+            }
             return parsed;
           }
         } catch {
@@ -44,7 +47,16 @@ export default function App() {
       if (live) {
         setCurrentUser((prev) => {
           if (!prev) return null;
-          const merged = { ...prev, ...live };
+          const isOp =
+            live.role === 'admin' ||
+            live.role === 'operator' ||
+            prev.role === 'operator' ||
+            prev.role === 'admin' ||
+            (live.email && (live.email.toLowerCase().includes('operator') || live.email.toLowerCase().includes('admin'))) ||
+            (prev.email && (prev.email.toLowerCase().includes('operator') || prev.email.toLowerCase().includes('admin')));
+
+          const resolvedRole = isOp ? 'operator' : (live.role || prev.role);
+          const merged = { ...prev, ...live, role: resolvedRole };
           try {
             localStorage.setItem('flowjeep_user', JSON.stringify(merged));
           } catch {}
@@ -116,9 +128,9 @@ export default function App() {
         )}
 
         {currentScreen === 'main' && (
-          currentUser?.role === 'admin' ? (
-            <OperatorBlankScreen user={currentUser} onLogout={handleLogout} />
-          ) : (currentUser?.role === 'driver' || currentUser?.role === 'operator') ? (
+          (currentUser?.role === 'admin' || currentUser?.role === 'operator' || currentUser?.email?.toLowerCase().includes('operator') || currentUser?.email?.toLowerCase().includes('admin')) ? (
+            <OperatorInterface user={currentUser as any} onLogout={handleLogout} />
+          ) : currentUser?.role === 'driver' ? (
             <DriverInterface user={currentUser} onLogout={handleLogout} />
           ) : (
             <MainInterface user={currentUser} onLogout={handleLogout} />

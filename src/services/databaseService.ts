@@ -28,9 +28,10 @@ import {
   orderByChild,
   equalTo,
   limitToLast,
+  remove,
   DataSnapshot,
 } from 'firebase/database';
-import { rtdb } from './firebase';
+import { rtdb, createAuthUserWithoutSwitching } from './firebase';
 import {
   UserRecord,
   RouteRecord,
@@ -181,6 +182,53 @@ export async function updateJeepneyStatus(
     );
   } catch (err) {
     console.error(`[databaseService] Failed to update jeepney status for ${jeepneyId}:`, err);
+    throw err;
+  }
+}
+
+/**
+ * Updates vehicle specifications (plate, model, seats, route, status).
+ */
+export async function updateJeepney(
+  jeepneyId: string,
+  updates: Partial<JeepneyRecord>
+): Promise<void> {
+  try {
+    const jeepneyRef = ref(rtdb, `jeepneys/${jeepneyId}`);
+    await withTimeout(
+      update(jeepneyRef, {
+        ...updates,
+        updatedAt: Date.now(),
+      })
+    );
+  } catch (err) {
+    console.error(`[databaseService] Failed to update jeepney ${jeepneyId}:`, err);
+    throw err;
+  }
+}
+
+/**
+ * Deletes a jeepney from the fleet and clears driver/device mappings.
+ */
+export async function deleteJeepney(jeepneyId: string): Promise<void> {
+  try {
+    const jeepneyRef = ref(rtdb, `jeepneys/${jeepneyId}`);
+    const snap = await withTimeout(get(jeepneyRef));
+    if (snap.exists()) {
+      const val = snap.val() as JeepneyRecord;
+      if (val.currentDriverUid) {
+        const driverRef = ref(rtdb, `users/${val.currentDriverUid}`);
+        await withTimeout(update(driverRef, { assignedJeepneyId: null, assignedPlate: null }));
+      }
+      if (val.deviceId) {
+        const devRef = ref(rtdb, `devices/${val.deviceId}`);
+        await withTimeout(update(devRef, { jeepneyId: null }));
+      }
+    }
+    await withTimeout(remove(jeepneyRef));
+    await withTimeout(remove(ref(rtdb, `live_telemetry/${jeepneyId}`)));
+  } catch (err) {
+    console.error(`[databaseService] Failed to delete jeepney ${jeepneyId}:`, err);
     throw err;
   }
 }
@@ -527,9 +575,7 @@ export async function getAllDrivers(): Promise<UserRecord[]> {
     if (snapshot.exists()) {
       const data = snapshot.val();
       const drivers: UserRecord[] = Object.values(data);
-      return drivers.filter(
-        (u) => u.role === 'driver' || u.role === 'operator'
-      );
+      return drivers.filter((u) => u.role === 'driver');
     }
     return [];
   } catch (err) {
@@ -540,27 +586,70 @@ export async function getAllDrivers(): Promise<UserRecord[]> {
 
 /**
  * Creates a new Driver profile managed by the Administrator.
+ * If a password is provided, an actual Firebase Auth account is created
+ * without switching the currently signed-in Operator session.
  */
 export async function createDriverAccount(data: {
   name: string;
   email: string;
+  password?: string;
   phone?: string;
   licenseNumber?: string;
   cooperative?: string;
   initialUid?: string;
 }): Promise<string> {
   try {
-    const uid = data.initialUid || `driver_${Date.now()}`;
+    const cleanEmail = data.email.trim().toLowerCase();
+    const cleanUidFallback = `uid-driver-${cleanEmail.replace(/[^a-zA-Z0-9]/g, '')}`;
+    let uid = data.initialUid;
+
+    // Check if email is already registered in RTDB
+    try {
+      const usersSnap = await withTimeout(get(ref(rtdb, 'users')), 2000);
+      if (usersSnap.exists()) {
+        const allUsers = usersSnap.val();
+        for (const k of Object.keys(allUsers)) {
+          if (allUsers[k]?.email && allUsers[k].email.toLowerCase() === cleanEmail) {
+            const err: any = new Error('This email address is already registered in the system.');
+            err.code = 'auth/email-already-in-use';
+            throw err;
+          }
+        }
+      }
+    } catch (checkErr: any) {
+      if (checkErr?.code === 'auth/email-already-in-use') throw checkErr;
+    }
+
+    // Create Firebase Auth user with credentials if password is provided
+    if (data.password && !uid) {
+      try {
+        uid = await createAuthUserWithoutSwitching(cleanEmail, data.password);
+      } catch (authErr: any) {
+        console.warn(
+          '[databaseService] Firebase Auth signup blocked or unavailable. Falling back to secure managed database account:',
+          authErr?.message || authErr
+        );
+        if (authErr?.code === 'auth/email-already-in-use') {
+          throw authErr;
+        }
+        // Fall back to robust managed database account
+        uid = cleanUidFallback;
+      }
+    } else if (!uid) {
+      uid = cleanUidFallback;
+    }
+
     const userRef = ref(rtdb, `users/${uid}`);
 
     const driverRecord: UserRecord = {
       uid,
-      name: data.name,
-      email: data.email,
+      name: data.name.trim(),
+      email: cleanEmail,
       role: 'driver',
-      phone: data.phone,
-      licenseNumber: data.licenseNumber,
-      cooperative: data.cooperative || 'MAVANODA Transport Cooperative',
+      phone: data.phone?.trim() || undefined,
+      licenseNumber: data.licenseNumber?.trim() || undefined,
+      cooperative: data.cooperative?.trim() || 'MAVANODA Transport Cooperative',
+      password: data.password,
       createdAt: Date.now(),
     };
 
@@ -568,6 +657,63 @@ export async function createDriverAccount(data: {
     return uid;
   } catch (err) {
     console.error('[databaseService] Failed to create driver account:', err);
+    throw err;
+  }
+}
+
+/**
+ * Updates an existing Driver account (profile info, contact, license, etc.).
+ * Syncs the driver name on any assigned jeepney if the name is modified.
+ */
+export async function updateDriverAccount(
+  uid: string,
+  updates: Partial<UserRecord>
+): Promise<void> {
+  try {
+    const userRef = ref(rtdb, `users/${uid}`);
+    await withTimeout(update(userRef, updates));
+
+    // If driver name is updated, sync currentDriverName on any jeepney they are assigned to
+    if (updates.name) {
+      const snap = await withTimeout(get(userRef));
+      if (snap.exists()) {
+        const user = snap.val() as UserRecord;
+        if (user.assignedJeepneyId) {
+          const jeepneyRef = ref(rtdb, `jeepneys/${user.assignedJeepneyId}`);
+          await withTimeout(update(jeepneyRef, { currentDriverName: updates.name }));
+        }
+      }
+    }
+  } catch (err) {
+    console.error(`[databaseService] Failed to update driver account ${uid}:`, err);
+    throw err;
+  }
+}
+
+/**
+ * Deletes a driver profile. If assigned to a jeepney, clears the vehicle assignment first.
+ */
+export async function deleteDriverAccount(uid: string): Promise<void> {
+  try {
+    const userRef = ref(rtdb, `users/${uid}`);
+    const snap = await withTimeout(get(userRef));
+    if (snap.exists()) {
+      const user = snap.val() as UserRecord;
+      if (user.assignedJeepneyId) {
+        // Unassign driver from jeepney first
+        const jeepneyRef = ref(rtdb, `jeepneys/${user.assignedJeepneyId}`);
+        await withTimeout(
+          update(jeepneyRef, {
+            currentDriverUid: null,
+            currentDriverName: null,
+            updatedAt: Date.now(),
+          })
+        );
+      }
+    }
+    await withTimeout(remove(userRef));
+  } catch (err) {
+    console.error(`[databaseService] Failed to delete driver account ${uid}:`, err);
     throw err;
   }
 }
@@ -589,6 +735,45 @@ export async function assignDriverToJeepney(
       throw new Error(`Jeepney ${jeepneyId} does not exist`);
     }
     const jeepney = jeepneySnap.val() as JeepneyRecord;
+    const oldDriverUid = jeepney.currentDriverUid;
+
+    // Strict 1-to-1 Enforcement:
+    // A) If this jeepney previously had a DIFFERENT driver assigned, unassign that driver's profile
+    if (oldDriverUid && oldDriverUid !== driverUid) {
+      try {
+        const oldDriverRef = ref(rtdb, `users/${oldDriverUid}`);
+        await withTimeout(
+          update(oldDriverRef, {
+            assignedJeepneyId: null,
+            assignedPlate: null,
+            assignedRouteId: null,
+          })
+        );
+      } catch (e) {
+        console.warn(`[databaseService] Notice clearing previous driver ${oldDriverUid}:`, e);
+      }
+    }
+
+    // B) If this driver was previously assigned to ANOTHER jeepney, unassign that jeepney
+    try {
+      const allJeepsSnap = await withTimeout(get(ref(rtdb, 'jeepneys')));
+      if (allJeepsSnap.exists()) {
+        const allJeeps = allJeepsSnap.val();
+        for (const [otherJId, otherJ] of Object.entries<any>(allJeeps)) {
+          if (otherJId !== jeepneyId && otherJ && otherJ.currentDriverUid === driverUid) {
+            await withTimeout(
+              update(ref(rtdb, `jeepneys/${otherJId}`), {
+                currentDriverUid: null,
+                currentDriverName: null,
+                updatedAt: Date.now(),
+              })
+            );
+          }
+        }
+      }
+    } catch (e) {
+      console.warn(`[databaseService] Notice clearing driver's other jeepney assignments:`, e);
+    }
 
     // 2. Resolve driver name if not supplied
     let resolvedDriverName = driverName;
@@ -600,7 +785,7 @@ export async function assignDriverToJeepney(
       }
     }
 
-    // 3. Update jeepney currentDriver
+    // 3. Update target jeepney with current driver
     await withTimeout(
       update(jeepneyRef, {
         currentDriverUid: driverUid,
@@ -610,7 +795,7 @@ export async function assignDriverToJeepney(
       })
     );
 
-    // 4. Update driver profile
+    // 4. Update driver profile with this exact jeepney
     const driverRef = ref(rtdb, `users/${driverUid}`);
     await withTimeout(
       update(driverRef, {
@@ -652,8 +837,30 @@ export async function unassignDriverFromJeepney(jeepneyId: string): Promise<void
           update(driverRef, {
             assignedJeepneyId: null,
             assignedPlate: null,
+            assignedRouteId: null,
           })
         );
+      }
+
+      // 3. Sweep any user in /users referencing this jeepneyId to guarantee sync
+      try {
+        const usersSnap = await withTimeout(get(ref(rtdb, 'users')), 1500);
+        if (usersSnap.exists()) {
+          const allUsers = usersSnap.val();
+          for (const [uKey, uVal] of Object.entries<any>(allUsers)) {
+            if (uVal?.assignedJeepneyId === jeepneyId || (jeepney?.plateNumber && uVal?.assignedPlate === jeepney.plateNumber)) {
+              await withTimeout(
+                update(ref(rtdb, `users/${uKey}`), {
+                  assignedJeepneyId: null,
+                  assignedPlate: null,
+                  assignedRouteId: null,
+                })
+              );
+            }
+          }
+        }
+      } catch (sweepErr) {
+        console.warn(`[databaseService] Sweep error unassigning driver:`, sweepErr);
       }
     }
   } catch (err) {
@@ -750,6 +957,22 @@ export async function registerDevice(device: DeviceRecord): Promise<void> {
 }
 
 /**
+ * Updates an IoT device record (firmware, hardware type, IMEI, etc.).
+ */
+export async function updateDevice(
+  deviceId: string,
+  updates: Partial<DeviceRecord>
+): Promise<void> {
+  try {
+    const deviceRef = ref(rtdb, `devices/${deviceId}`);
+    await withTimeout(update(deviceRef, updates));
+  } catch (err) {
+    console.error(`[databaseService] Failed to update device ${deviceId}:`, err);
+    throw err;
+  }
+}
+
+/**
  * Registers a new Jeepney in the master registry.
  */
 export async function registerJeepney(jeepney: JeepneyRecord): Promise<void> {
@@ -802,7 +1025,7 @@ export function subscribeDrivers(callback: (drivers: UserRecord[]) => void): () 
   const listener = (snapshot: DataSnapshot) => {
     if (snapshot.exists()) {
       const all: UserRecord[] = Object.values(snapshot.val());
-      callback(all.filter((u) => u.role === 'driver' || u.role === 'operator'));
+      callback(all.filter((u) => u.role === 'driver'));
     } else {
       callback([]);
     }
@@ -1054,11 +1277,6 @@ export function subscribeAssignedJeepney(
           }
         }
       }
-
-      // Priority 6: Single vehicle fallback for easy manual database testing
-      if (!assignedJeepney && keys.length === 1 && driverUid) {
-        assignedJeepney = { ...allJeeps[keys[0]], id: allJeeps[keys[0]]?.id || keys[0] };
-      }
     }
 
     if (!assignedJeepney) {
@@ -1092,30 +1310,46 @@ export function subscribeAssignedJeepney(
       const telListener = (telSnap: DataSnapshot) => {
         if (telSnap.exists()) {
           const val = telSnap.val();
+          const occ = Number(val.occupiedSeats ?? val.passengerCount ?? val.passengers ?? val.currentCount ?? 0);
+          const cap = Number(val.totalSeats ?? val.capacity ?? currentJeepney?.totalSeats ?? 22);
+          const pct = cap > 0 ? (occ / cap) * 100 : 0;
           currentTelemetry = {
             jeepneyId: jId,
-            occupiedSeats: Number(val.occupiedSeats ?? val.passengerCount ?? val.passengers ?? val.currentCount ?? 0),
-            totalSeats: Number(val.totalSeats ?? val.capacity ?? currentJeepney?.totalSeats ?? 22),
+            routeId: val.routeId || currentJeepney?.assignedRouteId || '',
+            routeCode: val.routeCode,
+            routeName: val.routeName,
+            plateNumber: val.plateNumber || currentJeepney?.plateNumber,
+            currentCoord: val.currentCoord || (val.lat && val.lng ? [val.lat, val.lng] : [14.5995, 120.9842]),
+            headingDegrees: Number(val.headingDegrees ?? val.heading ?? 0),
             speedKmh: Number(val.speedKmh ?? val.speed ?? 0),
-            timestamp: Number(val.timestamp ?? val.lastUpdated ?? Date.now()),
-            currentCoord: val.currentCoord || (val.lat && val.lng ? [val.lat, val.lng] : undefined),
-            status: val.status || 'IN_SERVICE',
-            networkType: val.networkType || val.network || 'LTE',
-            wifiRssi: val.wifiRssi ?? val.rssi ?? undefined,
-            etaMin: val.etaMin,
+            occupiedSeats: occ,
+            totalSeats: cap,
+            capacityPct: pct,
+            loadCategory: pct >= 100 ? 'Full / Standing' : pct >= 75 ? 'Near-Full' : 'Seats Available',
+            doorState: val.doorState || 'CLOSED',
+            lastUpdate: Number(val.timestamp ?? val.lastUpdated ?? val.lastUpdate ?? Date.now()),
+            isOnline: val.isOnline !== undefined ? Boolean(val.isOnline) : true,
           };
         } else {
           // Check embedded telemetry on vehicle
           const embedded = currentJeepney as any;
           if (embedded?.speedKmh !== undefined || embedded?.occupiedSeats !== undefined) {
+            const occ = Number(embedded.occupiedSeats ?? 0);
+            const cap = Number(embedded.totalSeats ?? 22);
+            const pct = cap > 0 ? (occ / cap) * 100 : 0;
             currentTelemetry = {
               jeepneyId: jId,
-              occupiedSeats: Number(embedded.occupiedSeats ?? 0),
-              totalSeats: Number(embedded.totalSeats ?? 22),
+              routeId: embedded.assignedRouteId || '',
+              plateNumber: embedded.plateNumber,
+              currentCoord: embedded.currentCoord || [14.5995, 120.9842],
+              headingDegrees: 0,
               speedKmh: Number(embedded.speedKmh ?? 0),
-              timestamp: Number(embedded.timestamp ?? Date.now()),
-              currentCoord: embedded.currentCoord,
-              status: 'IN_SERVICE',
+              occupiedSeats: occ,
+              totalSeats: cap,
+              capacityPct: pct,
+              loadCategory: pct >= 100 ? 'Full / Standing' : pct >= 75 ? 'Near-Full' : 'Seats Available',
+              lastUpdate: Number(embedded.timestamp ?? embedded.lastUpdate ?? Date.now()),
+              isOnline: true,
             };
           } else {
             currentTelemetry = null;

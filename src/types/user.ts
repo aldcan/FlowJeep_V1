@@ -20,11 +20,11 @@ export interface FlowJeepUser {
  */
 export function getDevRole(): UserRole {
   const envRole = import.meta.env.VITE_DEV_ROLE;
-  if (envRole === 'driver' || envRole === 'operator') {
+  if (envRole === 'driver') {
     return 'driver';
   }
-  if (envRole === 'admin') {
-    return 'admin';
+  if (envRole === 'admin' || envRole === 'operator') {
+    return 'operator';
   }
   return 'commuter';
 }

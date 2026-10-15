@@ -6,10 +6,12 @@ interface OperatorLogoProps {
   showSubtitle?: boolean;
 }
 
-export const OperatorVanIcon: React.FC<{ className?: string; color?: string }> = ({
+export const OperatorVanIcon: React.FC<{ className?: string; color?: string; cutoutColor?: string }> = ({
   className = 'w-8 h-8',
   color = '#DC2626',
+  cutoutColor = '#800020',
 }) => {
+  const isWhite = color === 'white' || color === '#FFFFFF' || color === '#fff';
   return (
     <svg
       viewBox="0 0 100 80"
@@ -32,21 +34,21 @@ export const OperatorVanIcon: React.FC<{ className?: string; color?: string }> =
       {/* Windshield */}
       <path
         d="M48 24H72C74.5 24 76.5 26 77.2 28.5L80.5 38H45L48 24Z"
-        fill="white"
+        fill={isWhite ? cutoutColor : 'white'}
         opacity="0.95"
       />
       {/* Front Grille & Headlights */}
-      <rect x="52" y="44" width="28" height="3" rx="1.5" fill="white" opacity="0.8" />
-      <rect x="54" y="50" width="24" height="2.5" rx="1.2" fill="white" opacity="0.6" />
+      <rect x="52" y="44" width="28" height="3" rx="1.5" fill={isWhite ? cutoutColor : 'white'} opacity="0.8" />
+      <rect x="54" y="50" width="24" height="2.5" rx="1.2" fill={isWhite ? cutoutColor : 'white'} opacity="0.6" />
       <circle cx="44" cy="46" r="3" fill="#FEF08A" />
       <circle cx="84" cy="46" r="3" fill="#FEF08A" />
       {/* Bumper */}
-      <rect x="42" y="56" width="45" height="3.5" rx="1.75" fill="white" opacity="0.9" />
+      <rect x="42" y="56" width="45" height="3.5" rx="1.75" fill={isWhite ? cutoutColor : 'white'} opacity={isWhite ? '0.3' : '0.9'} />
       {/* Wheels */}
-      <circle cx="42" cy="62" r="6" fill="#1E293B" />
-      <circle cx="42" cy="62" r="2.5" fill="#E2E8F0" />
-      <circle cx="78" cy="62" r="6" fill="#1E293B" />
-      <circle cx="78" cy="62" r="2.5" fill="#E2E8F0" />
+      <circle cx="42" cy="62" r="6" fill={isWhite ? 'white' : '#1E293B'} />
+      <circle cx="42" cy="62" r="2.5" fill={isWhite ? cutoutColor : '#E2E8F0'} />
+      <circle cx="78" cy="62" r="6" fill={isWhite ? 'white' : '#1E293B'} />
+      <circle cx="78" cy="62" r="2.5" fill={isWhite ? cutoutColor : '#E2E8F0'} />
     </svg>
   );
 };

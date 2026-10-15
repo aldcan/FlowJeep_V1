@@ -29,6 +29,7 @@ export interface UserRecord {
   assignedPlate?: string;
   licenseNumber?: string;
   phone?: string;
+  password?: string;
   createdAt: number;
   lastLoginAt?: number;
 }
@@ -79,6 +80,10 @@ export interface DeviceRecord {
   deviceId: string;
   jeepneyId: string;
   firmwareVersion: string;
+  hardwareType?: 'AIR7800E' | 'ESP32';
+  imei?: string;
+  simCarrier?: string;
+  cellularSignal?: number;
   esp32CamIp?: string;
   cameraStatus: 'STREAMING' | 'DISCONNECTED' | 'STANDBY';
   dualBeamStatus: 'CONNECTED' | 'DISCONNECTED';

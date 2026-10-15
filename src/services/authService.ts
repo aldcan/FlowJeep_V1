@@ -141,9 +141,9 @@ export async function loginWithCredentials(
           ...resolvedUser,
           name: val.name || resolvedUser.name,
           role:
-            val.role === 'admin'
-              ? 'admin'
-              : val.role === 'driver' || val.role === 'operator'
+            val.role === 'admin' || val.role === 'operator' || email.includes('operator') || email.includes('admin')
+              ? 'operator'
+              : val.role === 'driver'
               ? 'driver'
               : 'commuter',
           assignedJeepneyId: val.assignedJeepneyId || resolvedUser.assignedJeepneyId,
@@ -198,7 +198,58 @@ export async function loginWithCredentials(
     return resolvedUser;
   }
 
-  // 2. Check registered accounts in RTDB (/users)
+  // 2. Attempt direct Firebase Authentication
+  try {
+    const cred = await withTimeout(signInWithEmailAndPassword(auth, email, password), 3500);
+    if (cred?.user) {
+      const authUid = cred.user.uid;
+      const userRef = ref(rtdb, `users/${authUid}`);
+      const snap = await withTimeout(get(userRef), 2500);
+      const u = snap.exists() ? snap.val() : null;
+
+      let userRole: AuthUser['role'] = 'driver';
+      if (u?.role) {
+        userRole =
+          u.role === 'admin' || u.role === 'operator' || email.includes('operator') || email.includes('admin')
+            ? 'operator'
+            : u.role === 'driver'
+            ? 'driver'
+            : 'commuter';
+      }
+
+      const resolvedUser: AuthUser = {
+        uid: authUid,
+        name: u?.name || cred.user.displayName || email,
+        email: u?.email || email,
+        role: userRole,
+        driverId: u?.driverId || u?.operatorId,
+        operatorId: u?.operatorId,
+        assignedJeepneyId: u?.assignedJeepneyId,
+        assignedPlate: u?.assignedPlate,
+        assignedRouteId: u?.assignedRouteId,
+        cooperative: u?.cooperative,
+        licenseNumber: u?.licenseNumber,
+        phone: u?.phone,
+      };
+
+      try {
+        localStorage.setItem('flowjeep_user', JSON.stringify(resolvedUser));
+      } catch {
+        // ignore
+      }
+
+      return resolvedUser;
+    }
+  } catch (authErr: any) {
+    if (authErr?.code === 'auth/wrong-password') {
+      const err: any = new Error('Invalid email or password');
+      err.code = 'auth/wrong-password';
+      throw err;
+    }
+    // For other auth errors (or if user was registered directly in RTDB), fall through to RTDB check
+  }
+
+  // 3. Check registered accounts in RTDB (/users) fallback
   try {
     const usersSnap = await withTimeout(get(ref(rtdb, 'users')), 3000);
     if (usersSnap.exists()) {
@@ -213,8 +264,11 @@ export async function loginWithCredentials(
           }
 
           let userRole: AuthUser['role'] = 'commuter';
-          if (u.role === 'admin') userRole = 'admin';
-          else if (u.role === 'driver' || u.role === 'operator') userRole = 'driver';
+          if (u.role === 'admin' || u.role === 'operator' || email.includes('operator') || email.includes('admin')) {
+            userRole = 'operator';
+          } else if (u.role === 'driver') {
+            userRole = 'driver';
+          }
 
           const resolvedUser: AuthUser = {
             uid: u.uid || k,
@@ -295,9 +349,9 @@ export async function loginWithGoogle(): Promise<AuthUser> {
     if (snapshot.exists()) {
       const val = snapshot.val();
       let userRole: AuthUser['role'] = 'commuter';
-      if (val.role === 'admin') {
-        userRole = 'admin';
-      } else if (val.role === 'driver' || val.role === 'operator') {
+      if (val.role === 'admin' || val.role === 'operator' || email.includes('operator') || email.includes('admin')) {
+        userRole = 'operator';
+      } else if (val.role === 'driver') {
         userRole = 'driver';
       }
 
