@@ -8,7 +8,12 @@ coverage/
 !.env.example
 __pycache__/
 *.pyc
+*.pt
 camera_vision_backend/__pycache__/
 camera_vision_backend/logs/
 camera_vision_backend/yolov8n.pt
+backend/camera_vision/logs/
+backend/camera_vision/yolov8n.pt
+backend/flask_api/yolov8n.pt
+scratch/
 *.zip

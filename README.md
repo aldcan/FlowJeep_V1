@@ -137,18 +137,31 @@ This installs:
 
 The AI vision engine is located in the `camera_vision_backend/` folder. It is recommended to create an isolated Python virtual environment.
 
+### Step 5: Install Frontend Dependencies
+
+```bash
+cd frontend/web
+npm.cmd install
+cd ../..
+```
+*(Or run `npm.cmd --prefix frontend/web install` directly from the workspace root).*
+
+---
+
+## 6. How Do I Install Backend/Python Dependencies?
+
 ### Step 6.1: Create a Virtual Environment
 
 **Windows (PowerShell / Command Prompt):**
 ```powershell
-cd camera_vision_backend
+cd backend/camera_vision
 python -m venv venv
 .\venv\Scripts\activate
 ```
 
 **macOS / Linux:**
 ```bash
-cd camera_vision_backend
+cd backend/camera_vision
 python3 -m venv venv
 source venv/bin/activate
 ```
@@ -312,13 +325,13 @@ The AI vision passenger counter runs independently from the web frontend and pub
 ### Step 1: Open the Backend Directory
 
 ```bash
-cd camera_vision_backend
+cd backend/camera_vision
 ```
 *(Activate your virtual environment if created: `.\venv\Scripts\activate` or `source venv/bin/activate`).*
 
 ### Step 2: Choose Your Video Source in `config.py`
 
-Open [`camera_vision_backend/config.py`](file:///c:/Users/LENOVO/Documents/Flow%20Jeep%20Development/camera_vision_backend/config.py):
+Open [`backend/camera_vision/config.py`](file:///c:/Users/LENOVO/Documents/Flow%20Jeep%20Development/backend/camera_vision/config.py):
 
 - **Option A: Physical ESP32-CAM over Wi-Fi (Default)**:
   ```python
@@ -438,7 +451,7 @@ Follow this checklist to verify full system integration:
 - **Cause**: Python packages were not installed or virtual environment is inactive.
 - **Fix**: Activate your virtual environment and run:
   ```bash
-  pip install -r camera_vision_backend/requirements.txt
+  pip install -r backend/camera_vision/requirements.txt
   ```
 
 ---
@@ -450,60 +463,108 @@ Follow this checklist to verify full system integration:
 - **Vision Backend**: In the OpenCV camera window, press `Q`, or in the terminal running Python, press `Ctrl + C`.
 
 ### To Restart:
-1. Terminal 1 (Frontend):
+1. **Terminal 1 (Frontend Web App)**:
    ```bash
-   npm run dev
+   npm.cmd run dev
    ```
-2. Terminal 2 (Vision Backend):
+   *(Or `cd frontend/web && npm.cmd run dev`)*
+2. **Terminal 2 (AI Vision Backend)**:
    ```bash
-   cd camera_vision_backend
+   cd backend/camera_vision
    python main.py
+   ```
+3. **Terminal 3 (GPS Telemetry Bridge)**:
+   ```bash
+   cd backend/gps_tracking
+   python gps_bridge.py
+   ```
+4. **Terminal 4 (Flask Routing & ML API)**:
+   ```bash
+   cd backend/flask_api
+   python app.py
    ```
 
 ---
 
-## Project Structure
+## 16. Project Structure
 
 ```text
 FlowJeep/
-├── src/                               # Frontend React + TypeScript application
-│   ├── components/                    # UI Components
-│   │   ├── MainInterface.tsx          # Primary passenger map, corridor snapping, & drawer
-│   │   ├── AuthScreen.tsx             # Role authentication interface
-│   │   ├── NavigationDrawer.tsx       # Side drawer menu navigation
-│   │   ├── forecast/                  # Transit weather forecasting views
-│   │   ├── waiting/                   # "I Am Waiting" broadcast commuter feed
-│   │   ├── driver/                    # Driver interface placeholder
-│   │   └── admin/                     # Admin assignment interface placeholder
-│   ├── services/                      # Cloud and external service connectors
-│   │   ├── firebase.ts                # Firebase app, auth, and RTDB initialization
-│   │   ├── authService.ts             # Role-based credential authentication
-│   │   ├── databaseService.ts         # RTDB live telemetry subscriptions & trips
-│   │   ├── hybridWeatherService.ts    # Merged OpenWeather + Open-Meteo logic
-│   │   └── openWeatherService.ts      # OpenWeather REST endpoints
-│   ├── utils/                         # Mathematics, geometry & dates
-│   │   ├── jeepneyCorridors.ts        # Vector corridor projections & R-tree search
-│   │   └── weatherDateUtils.ts        # Manila timezone date classifications
-│   ├── types/                         # TypeScript interfaces
-│   │   └── database.ts                # Realtime Database entity models
-│   ├── App.tsx                        # Root application shell & session routing
-│   └── main.tsx                       # React DOM entrypoint
-├── camera_vision_backend/             # Python AI vision & passenger tracking engine
-│   ├── main.py                        # Vision pipeline loop with Firebase sync & HUD
-│   ├── config.py                      # Camera IP, YOLO model, & Firebase URLs
-│   ├── tracker.py                     # YOLOv8 + ByteTrack person detection
-│   ├── counter.py                     # Appearance / disappearance doorway counting
-│   ├── camera.py                      # Threaded MJPEG frame stream receiver
-│   ├── logger.py                      # CSV logging for door events
-│   ├── requirements.txt               # Python package dependencies
-│   ├── yolov8n.pt                     # Pretrained YOLOv8 nano neural weights
-│   └── esp32cam_live/                 # ESP32 Arduino firmware sketch
-│       └── esp32cam_live.ino          # MJPEG HTTP server for OV2640 sensor
-├── iot_architecture/                  # Additional firmware and hardware reference designs
-├── public/                            # Static web assets
-├── .env.example                       # Environment variables template
-├── package.json                       # Node.js project scripts and dependencies
-├── vite.config.ts                     # Vite build configuration
+├── paper/                             # Research Manuscripts, Chapters, Figures & BOM
+│   ├── manuscripts/                   # Official Chapter 3 (.docx) & UREC Form 10
+│   │   ├── Chapter 3_Revised.docx     # Primary revised manuscript with embedded diagrams
+│   │   ├── Chapter 3.docx             # Synchronized manuscript
+│   │   ├── FLOWJEEP_UREC_Form_10_Research_Protocol.docx
+│   │   └── FLOWJEEP_DATABASE_ARCHITECTURE_HANDOFF.pdf
+│   ├── figures/                       # Publication diagrams (300 DPI)
+│   │   ├── figure2_process_flowchart.png
+│   │   ├── figure3_block_diagram.png
+│   │   ├── flowjeep_simple_original_format_hardware_block_diagram.png
+│   │   └── flowjeep_simple_hardware_block_diagram.png
+│   ├── scripts/                       # High-fidelity document & diagram generator scripts
+│   │   ├── generate_chapter_3.py      # Builds Chapter 3 .docx with embedded figures & tables
+│   │   ├── generate_original_style_hardware_diagram.py
+│   │   ├── generate_urec_protocol.py  # Builds UREC Form 10 research protocol
+│   │   └── generate_diagrams.py
+│   └── BOM/                           # Bill of Materials & component specifications
+│       ├── BOM.md
+│       └── README_BOM.md
+│
+├── backend/                           # Modular Backend Services
+│   ├── camera_vision/                 # AI Doorway Vision Engine (ESP32-CAM + YOLOv8 + ByteTrack)
+│   │   ├── main.py                    # Real-time inference loop & Firebase sync
+│   │   ├── config.py                  # Stream URLs, virtual line coordinates, thresholds
+│   │   ├── tracker.py                 # Person bounding filter & ByteTrack tracker
+│   │   ├── counter.py                 # Directional line-crossing passenger counter
+│   │   ├── camera.py                  # Threaded MJPEG frame stream receiver
+│   │   ├── logger.py                  # Boarding/alighting CSV logger
+│   │   ├── requirements.txt           # Python dependencies
+│   │   ├── yolov8n.pt                 # Pretrained YOLOv8 neural weights
+│   │   ├── logs/                      # Event logs & saved test frames
+│   │   └── esp32cam_live/             # ESP32-CAM camera streaming firmware
+│   ├── gps_tracking/                  # u-blox NEO-6M GPS Telemetry Ingestion
+│   │   ├── gps_bridge.py              # Serial NMEA reader & Firebase sync
+│   │   ├── gps.ino                    # Arduino GPS hardware sketch
+│   │   └── config.py
+│   ├── flask_api/                     # Central Python Flask Server & ML Services
+│   │   ├── app.py                     # Flask REST API entrypoint
+│   │   ├── cv_pipeline.py             # Vision cross-verification pipeline
+│   │   ├── osrm_service.py            # OpenStreetMap routing & ETA service
+│   │   ├── rf_model_service.py        # Random Forest passenger load prediction
+│   │   ├── train_rf_model.py          # ML model training pipeline
+│   │   ├── yolo_passenger_server.py   # Snapshot upload endpoint
+│   │   └── yolov8n.pt
+│   ├── cloud_relay/                   # Cloud Relay & Database Rules
+│   │   ├── firebase_mqtt_bridge.py    # MQTT to Firebase RTDB bridge
+│   │   ├── database.rules.json        # Realtime Database security rules
+│   │   └── firebase.json              # Firebase project settings
+│   └── ARCHITECTURE.md                # IoT & cloud architecture blueprint
+│
+├── frontend/                          # Client Applications
+│   ├── web/                           # Commuter Web Application (React 19 + TypeScript + Vite)
+│   │   ├── src/                       # UI components, services, and utils
+│   │   ├── public/                    # Static assets & map tile caches
+│   │   ├── dist/                      # Production web bundle
+│   │   ├── index.html                 # Web HTML entrypoint
+│   │   ├── package.json               # Frontend dependencies & scripts
+│   │   ├── vite.config.ts             # Vite configuration
+│   │   └── .env                       # Environment configuration
+│   └── mobile/                        # Commuter & Operator Mobile App (Flutter)
+│       ├── lib/                       # Flutter screens, widgets, services, models
+│       ├── pubspec.yaml               # Flutter dependencies
+│       └── README.md                  # Mobile app guide
+│
+├── firmware/                          # Microcontroller Firmware
+│   └── esp32_edge/                    # Central Edge Node Firmware (ESP32 / ESP32-S3)
+│       ├── flowjeep_edge_esp32s3.ino  # Main FreeRTOS edge orchestration sketch
+│       ├── esp32_cam_yolo_client.ino  # Snapshot trigger firmware
+│       ├── hardware_schematic.md      # Pinout and electrical schematics
+│       └── platformio.ini             # PlatformIO build configuration
+│
+├── legacy/                            # Archived Configurations
+│   └── blynk_operator/                # Retired Blynk IoT configurations
+│
+├── package.json                       # Root monorepo proxy scripts (npm.cmd run dev / build)
 └── README.md                          # Project documentation and setup guide
 ```
 
