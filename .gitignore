@@ -17,3 +17,8 @@ backend/camera_vision/yolov8n.pt
 backend/flask_api/yolov8n.pt
 scratch/
 *.zip
+
+received_photos/
+recieved_photos/
+received_photos.lnk
+tmp/

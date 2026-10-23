@@ -2,11 +2,11 @@
 //
 // Board: AI Thinker ESP32-CAM (Tools > Board). Library needed: TinyGPSPlus.
 //
-// Pins matched to EasyEDA REV 1.0 Schematic (2026-10-11):
-//   Air780E TX -> GPIO15 (IO15)    Air780E RX <- GPIO13 (IO13)
+// Pins matched to EasyEDA REV 1.0 Schematic:
+//   Air780E TX -> GPIO13 (IO13)    Air780E RX <- GPIO14 (IO14)
 //   NEO-6M TX  -> GPIO4  (IO4)
-//   IR1 OUT    -> GPIO14 (IO14)    IR2 OUT    -> GPIO12 (IO12)
-//   Status LED -> GPIO2  (IO2)
+//   IR1 OUT    -> GPIO15 (IO15)    IR2 OUT    -> GPIO2  (IO2)
+//   Status LED -> GPIO12 (IO12)
 //
 // MQTT topics (TOPIC_BASE must match bridge.py):
 //   <base>/tel  small text messages:
@@ -23,15 +23,17 @@
 #include <TinyGPSPlus.h>
 #include "esp_camera.h"
 #include "mbedtls/base64.h"
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
 
 // ===================== PINS (EasyEDA REV 1.0) =====================
-#define GPS_RX_PIN 4       // NEO-6M TXD -> GPIO4 (IO4)
+#define GPS_RX_PIN 4       // NEO-6M TXD -> GPIO4  (IO4)
 #define GPS_TX_PIN -1      // not used
-#define AIR_RX_PIN 15      // Air780E TXD -> GPIO15 (IO15)
-#define AIR_TX_PIN 13      // Air780E RXD <- GPIO13 (IO13)
-#define IR_A_PIN 14        // IR1 OUT -> GPIO14 (IO14) with 10k R3 pullup
-#define IR_B_PIN 12        // IR2 OUT -> GPIO12 (IO12) with 10k R4 pullup
-#define STATUS_LED_PIN 2   // LED2 -> GPIO2 (IO2) via 1k R2
+#define AIR_RX_PIN 13      // Air780E TXD -> GPIO13 (IO13)
+#define AIR_TX_PIN 14      // Air780E RXD <- GPIO14 (IO14)
+#define IR_A_PIN 15        // IR1 OUT     -> GPIO15 (IO15) with 10k R3 pullup
+#define IR_B_PIN 2         // IR2 OUT     -> GPIO2  (IO2)  with 10k R4 pullup
+#define STATUS_LED_PIN 12  // LED2        -> GPIO12 (IO12) via 1k R2
 #define IR_ACTIVE_LEVEL LOW   // E18-D80NK pulls the signal to GND when it detects something
 #define A_FIRST_IS_ENTRY 1    // 1: A then B = ENTRY.  Set to 0 to flip the direction
 
@@ -40,7 +42,7 @@
 #define CROSS_WINDOW_MS 3000        // second beam must trigger within this time
 #define CLEAR_MS 250                // both beams must be clear this long before the next event
 #define CAPTURE_DELAY_MS 100        // wait after the first beam so the person moves into the camera view
-#define CAM_PUMP_MS 0               // pause between frames; 0 = pull as fast as the sensor delivers (like the Wi-Fi sketch)
+#define CAM_PUMP_MS 10              // pause between frames; allows CPU/DMA bus breathing room
 
 // ---- troubleshooting switches (for hunting the cam_hal FB-OVF warning) ----
 #define CAM_ONLY_TEST 0             // 1 = run ONLY the camera (no GPS, IR or modem) and print frames per second
@@ -71,7 +73,7 @@ const char* TOPIC_IMG = TOPIC_BASE "/img";
 // ===================== CAMERA (fast cellular upload profile) =====================
 #define STREAM_FRAMESIZE FRAMESIZE_QVGA   // 320x240 (~6-8 KB): uploads in ~1 second over Air780E
 #define JPEG_QUALITY 16                   // crisp for YOLO, small file size
-#define XCLK_HZ 20000000                  // same as your working Wi-Fi sketch
+#define XCLK_HZ 16000000                  // 16 MHz for DMA stability and low noise
 #define PWDN_GPIO_NUM 32
 #define RESET_GPIO_NUM -1
 #define XCLK_GPIO_NUM 0
@@ -155,7 +157,7 @@ bool initCamera() {
   config.pixel_format = PIXFORMAT_JPEG;
   config.frame_size = STREAM_FRAMESIZE;
   config.jpeg_quality = JPEG_QUALITY;
-  config.grab_mode = CAMERA_GRAB_LATEST;
+  config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
   if (psramFound()) {
     config.fb_count = 2;
     config.fb_location = CAMERA_FB_IN_PSRAM;
@@ -239,15 +241,15 @@ int takeCaptures(uint8_t** bufs, size_t* lens) {
 #endif
 }
 
-// Camera task: always pulls frames (like the Wi-Fi stream sketch did) and keeps one on request.
+// Camera task: sleeps when idle; activates on-demand when IR beam triggers
 void camTask(void*) {
 #if CAM_ONLY_TEST
   uint32_t frames = 0, lastReport = millis();
 #endif
   for (;;) {
+#if CAM_ONLY_TEST
     camera_fb_t* fb = esp_camera_fb_get();
     if (!fb) { vTaskDelay(pdMS_TO_TICKS(30)); continue; }
-#if CAM_ONLY_TEST
     frames++;
     if (millis() - lastReport >= 5000) {
       Serial.printf("[CAM TEST] %lu frames in 5 s (%.1f fps), last frame %u bytes\n",
@@ -255,32 +257,56 @@ void camTask(void*) {
       frames = 0;
       lastReport = millis();
     }
-#endif
-    if (burstWant > 0 && (int32_t)(millis() - capAt) >= 0) {
-      xSemaphoreTake(capMutex, portMAX_DELAY);
-      if (burstWant > 0) {
-        if (fb->len <= MAX_IMG_BYTES) {
-          uint8_t* b = (uint8_t*)ps_malloc(fb->len);
-          if (!b) b = (uint8_t*)malloc(fb->len);
-          if (b) {
-            memcpy(b, fb->buf, fb->len);
-            burstBuf[burstGot] = b;
-            burstLen[burstGot] = fb->len;
-            burstGot++;
-            Serial.printf("[CAM] picture %u taken (%u bytes)\n", (unsigned)burstGot, (unsigned)fb->len);
-          } else {
-            Serial.printf("[CAM ERROR] memory allocation failed for %u bytes (check Tools > PSRAM)\n", (unsigned)fb->len);
-          }
-        } else {
-          Serial.printf("[CAM] frame too large (%u bytes), skipped\n", (unsigned)fb->len);
-        }
-        burstWant--;
-        capAt = millis() + BURST_INTERVAL_MS;
-      }
-      xSemaphoreGive(capMutex);
-    }
     esp_camera_fb_return(fb);
     vTaskDelay(pdMS_TO_TICKS(CAM_PUMP_MS));
+    continue;
+#endif
+
+    // Idle: sleep when no capture is requested (0% CPU, no DMA overflow, no FB-OVF)
+    if (burstWant == 0) {
+      vTaskDelay(pdMS_TO_TICKS(20));
+      continue;
+    }
+
+    // Wait for the scheduled capture time (gives passenger time to step into view)
+    if ((int32_t)(millis() - capAt) < 0) {
+      vTaskDelay(pdMS_TO_TICKS(5));
+      continue;
+    }
+
+    // Flush stale pre-buffered frame so we get the fresh live passenger view
+    camera_fb_t* stale = esp_camera_fb_get();
+    if (stale) esp_camera_fb_return(stale);
+
+    // Capture the fresh frame
+    camera_fb_t* fb = esp_camera_fb_get();
+    if (!fb) {
+      vTaskDelay(pdMS_TO_TICKS(10));
+      continue;
+    }
+
+    xSemaphoreTake(capMutex, portMAX_DELAY);
+    if (burstWant > 0) {
+      if (fb->len <= MAX_IMG_BYTES) {
+        uint8_t* b = (uint8_t*)ps_malloc(fb->len);
+        if (!b) b = (uint8_t*)malloc(fb->len);
+        if (b) {
+          memcpy(b, fb->buf, fb->len);
+          burstBuf[burstGot] = b;
+          burstLen[burstGot] = fb->len;
+          burstGot++;
+          Serial.printf("[CAM] picture %u taken (%u bytes)\n", (unsigned)burstGot, (unsigned)fb->len);
+        } else {
+          Serial.printf("[CAM ERROR] memory allocation failed for %u bytes (check Tools > PSRAM)\n", (unsigned)fb->len);
+        }
+      } else {
+        Serial.printf("[CAM] frame too large (%u bytes), skipped\n", (unsigned)fb->len);
+      }
+      burstWant--;
+      capAt = millis() + BURST_INTERVAL_MS;
+    }
+    xSemaphoreGive(capMutex);
+    esp_camera_fb_return(fb);
   }
 }
 
@@ -502,6 +528,7 @@ bool sendChunk(const char* id, uint8_t no, uint8_t cnt, const uint8_t* buf, size
 
 // ===================== SETUP / LOOP =====================
 void setup() {
+  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0); // disable brownout detector
   Serial.begin(115200);
 #if SILENCE_CAM_WARNINGS
   esp_log_level_set("cam_hal", ESP_LOG_ERROR);   // hides warnings only; real errors still print

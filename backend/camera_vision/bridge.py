@@ -373,10 +373,8 @@ def try_resolve(eid: str):
         # Rule: the highest head count seen in any picture of the burst.
         n = max(per_frame) if per_frame else None
         conf = max((r[1] for r in good if r[0] == n), default=0.0) if good else 0.0
-        if n is None:
-            counted, note = 1, "ir_only"
-        elif n == 0:
-            counted, note = 1, "camera_saw_nobody"
+        if n is None or n == 0:
+            counted, note = 0, "camera_saw_nobody"
         else:
             counted, note = n, "camera"
         mismatch = n is not None and n != 1

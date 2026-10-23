@@ -79,6 +79,41 @@ export interface TransitPlace {
 
 export const METRO_MANILA_TRANSIT_PLACES: TransitPlace[] = [
   {
+    name: 'Valenzuela Malinta Central Terminal',
+    fullAddress: 'MacArthur Highway cor. Paso de Blas Rd, Malinta, Valenzuela City',
+    lat: 14.694091,
+    lng: 120.968505,
+    aliases: ['malinta', 'malinta terminal', 'valenzuela terminal', 'valenzuela city hall', 'macarthur malinta'],
+  },
+  {
+    name: 'Paso de Blas / NLEX Overpass',
+    fullAddress: 'Gen. Luis St cor. NLEX Paso de Blas Exit, Valenzuela City',
+    lat: 14.703902,
+    lng: 120.986810,
+    aliases: ['paso de blas', 'nlex paso de blas', 'puregold paso de blas', 'valenzuela gateway'],
+  },
+  {
+    name: 'Bagbaguin / Gen. Luis Corridor',
+    fullAddress: 'General Luis Street, Bagbaguin, Valenzuela City',
+    lat: 14.716628,
+    lng: 121.003278,
+    aliases: ['bagbaguin', 'gen luis', 'general luis', 'bagbaguin valenzuela'],
+  },
+  {
+    name: 'Kaybiga / Nova Junction',
+    fullAddress: 'Gen. Luis St cor. Kaybiga Road, Caloocan - Novaliches border',
+    lat: 14.719385,
+    lng: 121.022857,
+    aliases: ['kaybiga', 'kaybiga junction', 'nova junction', 'caloocan kaybiga'],
+  },
+  {
+    name: 'Novaliches Bayan Plaza Terminal',
+    fullAddress: 'Quirino Highway cor. P. Dela Cruz / Susano Rd, Novaliches, Quezon City',
+    lat: 14.721804,
+    lng: 121.039536,
+    aliases: ['novaliches', 'novaliches bayan', 'nova bayan', 'bayan plaza', 'susano'],
+  },
+  {
     name: 'SM City North EDSA',
     fullAddress: 'Misamis St, EDSA, Santo Cristo, Bago Bantay, Quezon City',
     lat: 14.65625,
@@ -459,8 +494,7 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         try {
           const parsedUser = JSON.parse(userSaved);
           if (parsedUser && typeof parsedUser.lat === 'number' && typeof parsedUser.lng === 'number') {
-            const projected = projectToNearestCorridor(parsedUser.lat, parsedUser.lng);
-            return { lat: projected.lat, lng: projected.lng };
+            return { lat: parsedUser.lat, lng: parsedUser.lng };
           }
         } catch {
           // ignore
@@ -470,57 +504,29 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          const projected = projectToNearestCorridor(parsed.lat, parsed.lng);
-          return { lat: projected.lat, lng: projected.lng };
+          return { lat: parsed.lat, lng: parsed.lng };
         } catch {
           // ignore
         }
       }
     }
-    const initialSnap = projectToNearestCorridor(defaultCenter[0], defaultCenter[1]);
-    return { lat: initialSnap.lat, lng: initialSnap.lng };
+    return { lat: defaultCenter[0], lng: defaultCenter[1] };
   });
 
   const [pickupStopName, setPickupStopName] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      const userSaved = localStorage.getItem('flowjeep_saved_coords');
-      if (userSaved) {
-        try {
-          const parsedUser = JSON.parse(userSaved);
-          if (parsedUser && typeof parsedUser.lat === 'number' && typeof parsedUser.lng === 'number') {
-            const projected = projectToNearestCorridor(parsedUser.lat, parsedUser.lng);
-            return projected.isSnapped ? `Near ${projected.corridorName}` : 'Current Location';
-          }
-        } catch {
-          // ignore
-        }
-      }
       const saved = localStorage.getItem('flowjeep_pickup_location_name');
       if (saved) return saved;
     }
-    const initialSnap = projectToNearestCorridor(defaultCenter[0], defaultCenter[1]);
-    return `Near ${initialSnap.corridorName}`;
+    return 'Current Location';
   });
 
   const [pickupInput, setPickupInput] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      const userSaved = localStorage.getItem('flowjeep_saved_coords');
-      if (userSaved) {
-        try {
-          const parsedUser = JSON.parse(userSaved);
-          if (parsedUser && typeof parsedUser.lat === 'number' && typeof parsedUser.lng === 'number') {
-            const projected = projectToNearestCorridor(parsedUser.lat, parsedUser.lng);
-            return projected.isSnapped ? `Near ${projected.corridorName}` : 'Current Location';
-          }
-        } catch {
-          // ignore
-        }
-      }
       const saved = localStorage.getItem('flowjeep_pickup_location_name');
       if (saved) return saved;
     }
-    const initialSnap = projectToNearestCorridor(defaultCenter[0], defaultCenter[1]);
-    return `Near ${initialSnap.corridorName}`;
+    return 'Current Location';
   });
 
   // 2. Controlled Destination Coordinates and Name
@@ -655,93 +661,45 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
     []
   );
 
-  // 100% Offline, Instant Synchronous Snapping for Pickup Point
+  // Direct 1:1 Location: Single accurate pin sitting directly on exact address
   const handleSetPickupPoint = useCallback(
     (rawLat: number, rawLng: number, explicitName?: string, animate = true) => {
-      // Synchronous mathematical projection
-      const projected = projectToNearestCorridor(rawLat, rawLng);
-      const newCoords = { lat: projected.lat, lng: projected.lng };
+      const newCoords = { lat: rawLat, lng: rawLng };
 
       setPickupCoords(newCoords);
+      setUserCoords(newCoords);
+      userCoordsRef.current = newCoords;
 
-      // Save projected coordinates to localStorage under flowjeep_pickup_coords
       try {
         localStorage.setItem('flowjeep_pickup_coords', JSON.stringify(newCoords));
-      } catch {
-        // ignore
-      }
+        localStorage.setItem('flowjeep_saved_coords', JSON.stringify(newCoords));
+      } catch {}
 
       const map = mapInstanceRef.current;
       if (map) {
-        if (!pickupMarkerRef.current) {
-          const pickupIcon = L.divIcon({
-            className: 'custom-pickup-pin',
-            html: `
-              <div class="relative flex items-center justify-center select-none pointer-events-none filter drop-shadow-[0_4px_8px_rgba(2,136,209,0.55)]">
-                <svg width="32" height="42" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M16 0C7.1634 0 0 7.1634 0 16c0 11.2 14.4 24.6 15.35 25.5a0.95 0.95 0 0 0 1.3 0C17.6 40.6 32 27.2 32 16 32 7.1634 24.8366 0 16 0z" fill="#0288D1"/>
-                  <circle cx="16" cy="15" r="5.5" fill="#FFFFFF"/>
-                </svg>
-              </div>
-            `,
-            iconSize: [32, 42],
-            iconAnchor: [16, 42], // sharp bottom tip directly on road
-          });
-
-          const marker = L.marker([projected.lat, projected.lng], {
-            icon: pickupIcon,
-            draggable: false,
-            autoPan: false,
-          }).addTo(map);
-
-          pickupMarkerRef.current = marker;
-        } else {
-          // Force pickupMarker.setLatLng(projectedCoords) immediately
-          pickupMarkerRef.current.setLatLng([projected.lat, projected.lng]);
+        // Move the single accurate pin directly to the exact location
+        if (userMarkerRef.current) {
+          userMarkerRef.current.setLatLng([rawLat, rawLng]);
+        }
+        if (pickupMarkerRef.current) {
+          map.removeLayer(pickupMarkerRef.current);
+          pickupMarkerRef.current = null;
         }
 
         if (animate) {
-          map.panTo([projected.lat, projected.lng], { animate: true, duration: 0.4 });
+          map.panTo([rawLat, rawLng], { animate: true, duration: 0.4 });
         }
       }
 
-      const resolvedName =
-        explicitName ||
-        (projected.isSnapped ? `Near ${projected.corridorName}` : 'Custom Pin Location');
+      const resolvedName = explicitName || 'Selected Location';
       setPickupStopName(resolvedName);
       setPickupInput(resolvedName);
-
-      if (explicitName !== 'Current Location') {
-        addRecentLocation({
-          name: resolvedName,
-          fullAddress: explicitName
-            ? (projected.isSnapped ? `Transit Corridor: ${projected.corridorName}` : 'Selected Transit Stop')
-            : (projected.isSnapped ? `Near ${projected.corridorName} (Pinned)` : 'Custom Map Pin Location'),
-          lat: projected.lat,
-          lng: projected.lng,
-          isPin: !explicitName,
-        });
-      }
-
       try {
         localStorage.setItem('flowjeep_pickup_location_name', resolvedName);
-      } catch {
-        // ignore
-      }
-
-      const currentDest = destinationCoordsRef.current;
-      if (currentDest) {
-        updateRoutePolyline(newCoords, currentDest, animate);
-      }
+      } catch {}
     },
-    [updateRoutePolyline, addRecentLocation]
+    []
   );
-
-  useEffect(() => {
-    handleSetPickupPointRef.current = handleSetPickupPoint;
-  }, [handleSetPickupPoint]);
-
-  // Clear Pickup Point
   const handleClearPickup = () => {
     setPickupInput('');
     setPickupStopName('');
@@ -769,10 +727,10 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
   };
 
   // 100% Offline, Instant Synchronous Snapping for Destination Point
+  // Direct exact location for destination (no projection to main road)
   const handleSetDestinationPoint = useCallback(
     (rawLat: number, rawLng: number, explicitName?: string, animate = true) => {
-      const projected = projectToNearestCorridor(rawLat, rawLng);
-      const newCoords = { lat: projected.lat, lng: projected.lng };
+      const newCoords = { lat: rawLat, lng: rawLng };
 
       setDestinationCoords(newCoords);
 
@@ -790,10 +748,10 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
               </div>
             `,
             iconSize: [32, 42],
-            iconAnchor: [16, 42], // sharp bottom tip directly on road
+            iconAnchor: [16, 42],
           });
 
-          const marker = L.marker([projected.lat, projected.lng], {
+          const marker = L.marker([rawLat, rawLng], {
             icon: destIcon,
             draggable: true,
             autoPan: true,
@@ -806,59 +764,20 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
 
           destinationMarkerRef.current = marker;
         } else {
-          destinationMarkerRef.current.setLatLng([projected.lat, projected.lng]);
+          destinationMarkerRef.current.setLatLng([rawLat, rawLng]);
+        }
+
+        if (animate) {
+          map.panTo([rawLat, rawLng], { animate: true, duration: 0.4 });
         }
       }
 
-      const resolvedName =
-        explicitName ||
-        (projected.isSnapped ? `Near ${projected.corridorName}` : 'Custom Pin Location');
+      const resolvedName = explicitName || 'Destination';
       setDestinationName(resolvedName);
       setDestinationInput(resolvedName);
-
-      addRecentLocation({
-        name: resolvedName,
-        fullAddress: explicitName
-          ? (projected.isSnapped ? `Transit Corridor: ${projected.corridorName}` : 'Destination Stop')
-          : (projected.isSnapped ? `Near ${projected.corridorName} (Pinned)` : 'Custom Destination Pin'),
-        lat: projected.lat,
-        lng: projected.lng,
-        isPin: !explicitName,
-      });
-
-      const currentPickup = pickupCoordsRef.current;
-      if (currentPickup) {
-        updateRoutePolyline(currentPickup, newCoords, animate);
-      } else if (map && animate) {
-        map.panTo([projected.lat, projected.lng], { animate: true, duration: 0.4 });
-      }
-
-      setIsSearchActive(false);
     },
-    [updateRoutePolyline, addRecentLocation]
+    []
   );
-
-  useEffect(() => {
-    handleSetDestinationPointRef.current = handleSetDestinationPoint;
-  }, [handleSetDestinationPoint]);
-
-  // Keep route polyline continuously synchronized whenever either pin coordinate changes
-  useEffect(() => {
-    if (pickupCoords && destinationCoords) {
-      updateRoutePolyline(pickupCoords, destinationCoords, false);
-    } else if (!destinationCoords && routePolylineRef.current && mapInstanceRef.current) {
-      mapInstanceRef.current.removeLayer(routePolylineRef.current);
-      routePolylineRef.current = null;
-    }
-  }, [
-    pickupCoords?.lat,
-    pickupCoords?.lng,
-    destinationCoords?.lat,
-    destinationCoords?.lng,
-    updateRoutePolyline,
-  ]);
-
-  // Clear Destination Point
   const handleClearDestination = () => {
     setDestinationInput('');
     setDestinationName('');
@@ -949,11 +868,17 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         setIsLocating(false);
         const { latitude, longitude, accuracy } = pos.coords;
 
-        updateUserLivePosition(latitude, longitude, accuracy, forceCenter);
+        // Telecom Tower Filter: Cell tower / ISP IP geolocation returns coarse accuracy (>300m).
+        // If a commuter has an actual saved physical address, do not overwrite it with a cellular tower fix!
+        const isTelecomTower = accuracy > 300;
+        const hasSavedPhysicalAddress = Boolean(
+          localStorage.getItem('flowjeep_saved_coords') || localStorage.getItem('flowjeep_pickup_coords')
+        );
 
-        // Draggable pickup pin defaults to current user location of passenger on initial fix,
-        // or whenever explicitly requested (e.g. clicking "go to current location")
-        if (isInitialGpsFixRef.current || updatePickup || forceCenter) {
+        updateUserLivePosition(latitude, longitude, accuracy, forceCenter && !hasSavedPhysicalAddress);
+
+        // Only overwrite pickup point if this is a high-accuracy GPS fix (< 300m) or user has no saved physical address
+        if ((isInitialGpsFixRef.current || updatePickup || forceCenter) && (!isTelecomTower || !hasSavedPhysicalAddress)) {
           isInitialGpsFixRef.current = false;
           handleSetPickupPointRef.current(latitude, longitude, 'Current Location', forceCenter);
         }
@@ -965,7 +890,8 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         watchIdRef.current = navigator.geolocation.watchPosition(
           (watchPos) => {
             const { latitude: wLat, longitude: wLng, accuracy: wAcc } = watchPos.coords;
-            if (wAcc <= 1000) {
+            // Reject cellular tower jumps: only accept accurate device GNSS (<250m)
+            if (wAcc <= 250) {
               updateUserLivePosition(wLat, wLng, wAcc, false);
             }
           },
@@ -1037,30 +963,8 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
     }).addTo(map);
     userMarkerRef.current = userMarker;
 
-    // Pickup Marker with precise road anchor [16, 42]
-    if (pickupCoords) {
-      const pickupIcon = L.divIcon({
-        className: 'custom-pickup-pin',
-        html: `
-          <div class="relative flex items-center justify-center select-none pointer-events-none filter drop-shadow-[0_4px_8px_rgba(2,136,209,0.55)]">
-            <svg width="32" height="42" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M16 0C7.1634 0 0 7.1634 0 16c0 11.2 14.4 24.6 15.35 25.5a0.95 0.95 0 0 0 1.3 0C17.6 40.6 32 27.2 32 16 32 7.1634 24.8366 0 16 0z" fill="#0288D1"/>
-              <circle cx="16" cy="15" r="5.5" fill="#FFFFFF"/>
-            </svg>
-          </div>
-        `,
-        iconSize: [32, 42],
-        iconAnchor: [16, 42],
-      });
-
-      const pickupMarker = L.marker([pickupCoords.lat, pickupCoords.lng], {
-        icon: pickupIcon,
-        draggable: false,
-        autoPan: false,
-      }).addTo(map);
-
-      pickupMarkerRef.current = pickupMarker;
-    }
+    // Single Pin: userMarker is the sole, accurate 1:1 location & pickup marker
+    pickupMarkerRef.current = null;
 
     // Instant Synchronous Snapping on map click (Destination selection only; custom pickup pinning disabled)
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -1099,6 +1003,14 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         cancelAnimationFrame(animId);
       });
       vehicleAnimationsRef.current.clear();
+      vehicleMarkersRef.current.forEach((marker) => {
+        try {
+          map.removeLayer(marker);
+        } catch {
+          // ignore
+        }
+      });
+      vehicleMarkersRef.current.clear();
       if (vehiclePathwayPolylineRef.current) {
         map.removeLayer(vehiclePathwayPolylineRef.current);
         vehiclePathwayPolylineRef.current = null;
@@ -1161,7 +1073,7 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
 
   // Derived active fleet: immediately drops vehicles when ESP32 powers off or is marked offline
   const liveVehicles = useMemo<ModernJeepneyVehicle[]>(() => {
-    const HEARTBEAT_TIMEOUT_MS = 20000; // 20s heartbeat staleness window
+    const HEARTBEAT_TIMEOUT_MS = 120000; // 120s heartbeat staleness window for cellular IoT reliability
     return rawTelemetries
       .filter((tel) => {
         // 1. Explicit offline flag
@@ -1302,9 +1214,9 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         // The visualization line ALWAYS starts directly at the jeep icon!
         let dynamicPath: [number, number][];
         if (isHeadingForward) {
-          dynamicPath = [vCoord, ...roadGeometry.slice(nearestIdx + 1)];
+          dynamicPath = [vCoord, ...roadGeometry.slice(nearestIdx)];
         } else {
-          dynamicPath = [vCoord, ...roadGeometry.slice(0, nearestIdx).reverse()];
+          dynamicPath = [vCoord, ...roadGeometry.slice(0, nearestIdx + 1).reverse()];
         }
 
         if (dynamicPath.length < 2) {
@@ -1425,13 +1337,22 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         </div>
       `;
 
+      if (!item.coord || isNaN(item.coord[0]) || isNaN(item.coord[1])) return;
       const targetCoord: [number, number] = [item.coord[0], item.coord[1]];
       const existingMarker = vehicleMarkersRef.current.get(item.id);
 
-      if (!existingMarker) {
-        // Create marker initially at target coordinate
+      if (!existingMarker || !map.hasLayer(existingMarker)) {
+        if (existingMarker) {
+          try {
+            map.removeLayer(existingMarker);
+          } catch {
+            // ignore
+          }
+        }
+        // Create marker initially at target coordinate with top z-index
         const marker = L.marker(targetCoord, {
           icon: vehicleIcon,
+          zIndexOffset: 1500,
         }).addTo(map);
 
         marker.bindPopup(popupContent);
@@ -1441,9 +1362,11 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
 
         vehicleMarkersRef.current.set(item.id, marker);
       } else {
-        // Direct setLatLng: smoothly slides via CSS transform transition
+        // Ensure icon is current, on top, and smoothly tracking
         existingMarker.setLatLng(targetCoord);
+        existingMarker.setIcon(vehicleIcon);
         existingMarker.setPopupContent(popupContent);
+        existingMarker.setZIndexOffset(1500);
       }
     });
   }, [displayVehicles, pickupCoords?.lat, pickupCoords?.lng, destinationCoords?.lat, destinationCoords?.lng]);

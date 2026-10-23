@@ -1,0 +1,1241 @@
+i
+
+FLOWJEEP: A MACHINE LEARNING-BASED REAL-TIME JEEPNEY TRACKING AND PASSENGER LOAD 
+
+PREDICTION SYSTEM WITH COMMUTER
+
+DEMAND MAPPING 
+
+ 
+
+A ThesisPresented to the Faculty of Computer EngineeringPolytechnic University of the PhilippinesSta.Mesa, Manila
+
+In Partial Fulfilment of the Requirements for the DegreeBachelor of Science in Computer Engineeringby
+
+Cabaccan, Aldrian P.
+
+Cerezo, Ranzel T.
+
+Deciembre, Sarah Shumelle C.
+
+Montañez, Andrei Chayne D.
+
+July 2027
+
+TABLE OF CONTENTS
+
+Page
+
+ Title Page ……………………………………………………………………...………………i
+
+ Table of Contents ………………………………………………………………..……….....ii
+
+ List of Tables ………………………………………………..……………………………....iii
+
+ List of Figures …………………………………………………………...………………….iv
+
+Chapter 1: The Problem and its Setting …..…………………………..……………..…1
+
+Introduction ……………………..…………………………….……………………….1
+
+Theoretical Framework …..……………………………...……….………..………...4
+
+Conceptual Framework …………..…………………………………………...……..7
+
+Statement of the Problem ……………..…………….………..…..………………..13
+
+Hypothesis …………………..…………………………………………..…….…..…14
+
+Scope and Limitations of the Study ………………………..……….……………..17
+
+ Significance of the Study …………………………………….……...…..………….19
+
+ Definition of Terms …………………….……………………………..……….…..…21
+
+Chapter 2: Review of Literature and Studies …………...………………..…..……....26
+
+ Thematic Organization of Literature and Studies ……….……………..……..….26
+
+ Synthesis of the Reviewed Literature and Studies …………………..……….….52
+
+Chapter 3: Methodology …………..………………...…………………………………...60
+
+Research Design ………………………………..…………………………….….....60
+
+Flowchart of Research Design/Process Flowchart ..…………....………..…...…63
+
+Description of Research Instrument Used …………………………………...…...69
+
+Material Requirements………………….………………..……………..………......78
+
+Design Project Flow ………...…………………...……………………...…………..94
+
+Statistical Treatment ………………….…………………..……………..…………..96
+
+Multiple Constraints…………………………………………….…………………..112
+
+3D Model………...………………………………...………………….....………….115
+
+ References………………………………………..………….……………………………..117
+
+LIST OF TABLES
+
+ Table 1: Hardware Materials Required for the FlowJeep System………………………79
+
+ Table 2: Software, Cloud, and Machine Learning Components of the FlowJeep…….85
+
+ Table 3. Five-Point Likert Scale Rating Ranges……………………………………........98
+
+ Table 4. One-sample t-test parameters for Hypothesis 1……..………….…………….103
+
+ Table 5. One-sample t-test parameters for Hypothesis 5………………...…………….104
+
+ Table 6. Statistical test selection and observation units for Hypothesis 2 and 3...…..107
+
+ Table 7. Statistical procedures and benchmarks for Hypothesis 4..……………….....110
+
+ Table 8. Performance thresholds for the commuter demand marker feature (RQ 4.5)……..……………………………………………………………………………………..112
+
+ Table 9. Master summary of all hypothesis thresholds and statistical benchmarks...101
+
+LIST OF FIGURES
+
+Figure 1. Input-Process-Output (IPO) Conceptual Framework....................................8
+
+Figure 2. Process Flowchart of the System……………………………………………...63
+
+  Figure 3. Block Diagram of the Design Project…………………………………………..94
+
+  Figure 4.. Slovin’s Formula……………………………………….……………………..…99
+
+  Figure 5: Front View of the Prototype……………………………………………………115
+
+  Figure 6: Top View of the Prototype……………………………………………………..115
+
+  Figure 7: Bottomt View of the Prototype…………………………………………………115
+
+  Figure 8: Right Side View of the Prototype……………………………………………...116
+
+  Figure 9: Left Side View of the Prototype………………………………………………..116
+
+Chapter 1
+
+THE PROBLEM AND ITS SETTING
+
+ Introduction
+
+The jeepney began as a repurposed surplus United States military jeep after World War II. Decades later, it remains the most widely used form of daily transport in Metro Manila, carrying millions of Filipinos across hundreds of routes every day (Dimalanta et al., 2023). Traditional jeepneys account for roughly 40% of all public transport trips in the National Capital Region (NCR), making them the single largest contributor to urban mobility in Metro Manila (LTFRB, 2023). Yet jeepneys operate with almost no technological infrastructure: no fixed schedules, no real-time passenger information, and no digital tracking system. This absence of basic transit data creates persistent inefficiencies that fall disproportionately on the millions of commuters who depend on jeepneys every day.
+
+The scale of jeepney ridership in Metro Manila is substantial. The LTFRB estimates that nine million passengers board jeepneys in Metro Manila daily (Romero, 2024). Traditional jeepneys, which carry between 16 and 22 passengers per trip, serve hundreds of routes across the NCR and function as the de facto transit backbone for communities that fixed-route rail and bus systems do not reach. Between 2019 and 2024, however, the NCR jeepney fleet contracted sharply due to pandemic disruptions and operator attrition under the government modernization program, contributing to a documented 24% decline in public utility vehicles on NCR roads (Wyman, 2024). A concurrent 30% rise in private vehicle traffic during the same period intensified road congestion and further reduced effective jeepney throughput. As a result, Metro Manila ranked 63rd out of 70 major cities in the 2024 Urban Mobility Readiness Index (Wyman, 2024). Commuters waiting at jeepney stops cannot tell when the next vehicle will arrive or whether it will have available seats. This study directly addresses that gap.
+
+The COVID-19 pandemic accelerated the jeepney fleet's decline in the NCR. According to data from the IBON Foundation, only 651 of 900 jeepney routes in the Greater Manila Area had resumed post-pandemic operations, with just 49,959 traditional jeepneys running out of the 74,000 that operated before lockdowns, a reduction of nearly 33% (Wyman, 2024). The financial burden of maintaining and operating aging jeepney units, compounded by fuel price increases and reduced ridership during the lockdown period, forced many small-scale owner-drivers out of the sector entirely. These owner-drivers, who constitute the majority of jeepney operators in Metro Manila, lacked the capital reserves to sustain operations through prolonged route suspensions (Dimalanta et al., 2023). The resulting contraction in fleet size has reduced route coverage, stretched vehicle availability across high-demand corridors, and deepened the information vacuum that commuters face at jeepney stops. No mechanism exists to tell a waiting passenger how many vehicles remain in service, where they currently are, or when the next one will arrive.
+
+Deploying technology on jeepneys presents distinct engineering challenges that differ from formal transit systems. Unlike buses or rail, jeepneys operate on informal, demand-responsive routes without fixed departure schedules, serving stops that are often unmarked. Their operators are predominantly individual owner-drivers or small cooperatives with limited resources for technology investment. These characteristics make the jeepney an underrepresented subject in global intelligent transportation system (ITS) research, which has largely focused on structured bus and rail systems. Nevertheless, the core technologies applicable to jeepney monitoring are well established in the broader transit context. GPS-based and IoT-enabled vehicle tracking systems, when paired with mobile applications, reduce commuter wait times and improve service transparency (Nasir, et al. 2025). Infrared and passive infrared sensors provide a low-cost method for counting passenger boarding and alighting in transit vehicles (Radovan et al., 2024; Jurak et al., 2023). Adapting these technologies to the jeepney context, given constrained budgets, informal operations, and high-density urban corridors, remains an open problem in Philippine ITS research.
+
+Local efforts to bring technology to jeepney operations have been limited in scope. Building upon prior localized transit initiatives, the JeePS platform (Ragunton et al., 2024) introduced a GPS-based web and mobile tracking application for jeepneys that featured approximate arrival estimations and a foundational passenger demand module. The PaRA (Passenger Real-time Alert) device (Gonzaga, et al., 2023) demonstrated GPS-based jeepney location notification in a single restricted route in Bulacan. PAYSADA (Paltep et al., 2025) proposed an architectural design for RFID-based contactless fare collection integrated with GPS tracking for jeepneys at Pangasinan State University. While these systems collectively affirm the feasibility of technology deployment on Philippine jeepneys, none integrates machine learning-based passenger load prediction, dynamic commuter demand mapping, and route-constrained geospatial ETA computation in a single platform. These combined capabilities — sensor-verified occupancy counting, machine learning load prediction, and commuter demand mapping — have not been integrated into a single deployed jeepney platform before this study.
+
+This study will design and develop FlowJeep: a machine learning-based real-time jeepney tracking and passenger load prediction system with commuter demand mapping, to be deployed on traditional jeepneys operated by MAVANODA along the Malinta–Novaliches route in Metro Manila. Each vehicle unit will pair a GPS module with bidirectional infrared sensors and a camera at the doorway, transmitting live position and passenger count data to a cloud backend over 4G LTE. A Flutter mobile application will present commuters with real-time vehicle locations, occupancy status, estimated arrival times, route visualization, and a waiting commuter demand map. A Random Forest regression model will generate short-term passenger load predictions from temporal, meteorological, and historical ridership inputs. 
+
+ Theoretical Framework 
+
+This study is grounded in five theoretical pillars: the ISO/IEC 25010 Software Product Quality Model, the Agile development model, machine learning theory for predictive analytics, Technology Acceptance Model (TAM), and real-time GPS tracking and spatial data theory.
+
+ISO/IEC 25010 provides the evaluation framework for Research Questions 2 and 4. The study draws on five of its seven quality characteristics: functional suitability, performance efficiency, usability, reliability, and security. Functional suitability determines whether FlowJeep produces correct outputs relative to real-world conditions, covering GPS positioning, ETA computation, load predictions, and mapping fidelity. Performance efficiency governs data transmission latency and model update speed under live conditions. Usability frames the assessment of user acceptance in RQ 5.3, covering learnability, operability, and interface design of the commuter-facing mobile application (ISO, 2023).
+
+The Agile model governs the development process. FlowJeep adopts Agile because the system requires hardware-software co-design: embedded sensor behavior under live urban traffic cannot be fully anticipated during requirements analysis, so a fixed waterfall sequence would lock design decisions before field conditions are known. Agile's iterative sprint structure allows hardware configurations, including GPS module placement and IR sensor positioning, to be adjusted between cycles as field data becomes available. Commuter feedback collected during earlier sprints feeds directly into the requirements of subsequent ones, keeping the system responsive to actual corridor conditions rather than assumed ones (Pargaonkar, 2023). The detailed sprint sequence and phase-by-phase deliverables are described in Chapter 3.
+
+Machine learning theory underlies the two predictive functions in RQ 3. Passenger load prediction treats occupancy as a continuous output variable mapped from inputs that include time of day, weather conditions, historical peak-hour data, and real-time inflow and outflow counts. A Random Forest regression model is trained and evaluated against ground-truth occupancy counts using Mean Absolute Error, Root Mean Square Error, and coefficient of determination (R²). Commuter demand visualization in RQ 4.5 operates through direct data relay: GPS coordinates submitted by commuters through "I'm Waiting" activations in the Flutter application are written to Firebase in real time and rendered as map markers on the commuter-facing map interface, with the  distribution of active markers communicating waiting commuter locations to both drivers and dispatch operators.
+
+Real-time GPS tracking theory addresses RQ 2.1 and RQ 4.1. Vehicle units transmit positional data at a fixed sampling interval to a central server following a publish-subscribe architecture, where IoT-enabled GPS modules write position data to a cloud relay in real time (Moumen et al., 2023). GPS accuracy is measured as Circular Error Probable under urban conditions, where multipath interference from buildings degrades fix quality to a typical horizontal error of 7–13 m for module-grade receivers (Tomaštík et al., 2022). ETA computation is a researcher-designed function that combines real-time GPS position, historical segment travel times, and remaining route distance into a weighted time estimate for the nearest route-accessible stopping point, derived through route-constrained geospatial snapping of the commuter's selected destination.
+
+The Technology Acceptance Model (TAM), originally proposed by Davis, serves as the fifth theoretical pillar governing Research Question 3's user acceptance dimension. TAM posits that two cognitive constructs, Perceived Usefulness (PU) and Perceived Ease of Use (PEOU), are the primary determinants of a user's behavioral intention to adopt and use a technology system. PU is defined as the degree to which a user believes the system will improve task performance, while PEOU refers to the degree to which the user expects the system to require minimal effort. In the FlowJeep context, PU captures whether daily commuters on the Malinta-Novaliches corridor find the mobile application's live tracking, load status, and ETA features genuinely useful for reducing waiting time and improving travel decisions. PEOU captures whether the app's interface, designed to serve commuters who may be non-technical users, is operable without prior training. Both constructs are measured through six-item Likert scales embedded in the user acceptance survey described in Chapter 3. TAM is applied to the user acceptance evaluation corresponding to Hypothesis 5, where commuter ratings on PU and PEOU determine whether FlowJeep achieves acceptable adoption thresholds among daily commuters on the target route. The model is appropriate for FlowJeep because its primary user population consists of general commuters, not trained operators, and adoption in that population depends directly on perceived utility and interface simplicity rather than technical specifications alone.
+
+These five pillars operate as a layered structure. GPS tracking theory governs data acquisition. Machine learning transforms that data into predictions. TAM determines whether commuters will adopt and regularly use the system by evaluating Perceived Usefulness and Perceived Ease of Use. ISO 25010 provides the measurement criteria for evaluating system outputs across functional, performance, and usability dimensions. The Agile model organizes the build and validation sequence through iterative sprints, allowing each layer to be tested and adjusted against real-world conditions before the next increment begins.
+
+Conceptual Framework 
+
+The conceptual framework of this study follows the Input-Process-Output (IPO) model, which provides a structured representation of how raw data and system inputs are transformed through defined processes to produce measurable and actionable outputs. This model is appropriate for engineering systems research wherein a set of hardware and software components work in an integrated manner to deliver a functional product. The framework presented below illustrates the flow of data within FlowJeep: the proposed Real-Time Jeepney Tracking System with Passenger Load Prediction, Route Visualization, ETA Computation, and Commuter mapping, to be deployed on jeepneys operated by MAVANODA along the Malinta–Novaliches route.
+
+Figure 1. Input-Process-Output (IPO) Conceptual Framework
+
+The inputs of the system will consist of all raw data collected from on-board hardware components, mobile applications, and external sources. Real-time GPS coordinates including latitude, longitude, speed, and heading will be continuously acquired by the u-blox NEO-6M GPS module mounted on each jeepney and relayed to the ESP32-S3 microcontroller via UART at intervals of 2–5 seconds. Passenger boarding and alighting event signals will be captured by two E18-D80NK bidirectional infrared sensors installed in sequence at the jeepney doorway via GPIO interrupt pins; the sequential trigger order of the two sensors will determine the direction of passenger movement. On each IR-triggered event, the Arducam OV2640 will capture a JPEG-compressed doorway image via the ESP32-S3's native DVP camera interface, which will be transmitted to the backend for vision-based passenger verification. Commuter GPS location data will be collected through the Flutter mobile application when users activate "I'm Waiting" mode, enabling the system to display waiting commuter locations as real-time markers on the driver-facing and operator-facing map interface. Commuter-submitted destination pin coordinates will also be collected through the Flutter application and projected to the nearest jeepney-accessible roadside point via OSRM geospatial snapping before ETA computation. Historical ridership data — consisting of vision-corrected passenger counts per route segment and time interval accumulated during system operation — will serve as training input for the machine learning model. Real-time weather data, including temperature, humidity, and condition code, will be retrieved via the OpenWeatherMap API and incorporated as a contextual feature in load prediction. Route path geodata defining the geographic extent of the Malinta–Novaliches corridor will provide a spatial reference for all map overlays and ETA distance calculations. OpenStreetMap tile data will provide the base map layer rendered within the Flutter application, while Nominatim geocoding data will be used at system initialization to resolve corridor waypoint coordinates into human-readable street names.
+
+The processing layer will encompass the on-board hardware operations, backend inference pipeline, and interface rendering that will collectively transform raw inputs into usable outputs. On the vehicle unit, the ESP32-S3 will parse NMEA sentences from the NEO-6M module and extract the GPS fix at each configured interval. When an IR beam-break is detected, the microcontroller will read the sequential sensor trigger order to determine boarding or alighting direction, simultaneously triggering a JPEG frame capture from the OV2640 via DVP. The ESP32-S3 will package the GPS fix, IR direction flag, and JPEG frame into a data payload transmitted to Firebase Realtime Database via the SIM7600 4G LTE module using the MQTT protocol. Concurrently, a lightweight telemetry stream comprising current passenger count, GPS lock status, LTE signal strength, and system health flags will be pushed directly to Blynk Cloud for the operator and driver dashboard. 
+
+On the backend server, YOLOv8n will process each received JPEG doorway frame and generate bounding boxes for all persons detected within the field of view. ByteTrack will then assign a temporary tracker ID to each detected individual and track their movement trajectory across consecutive frames to determine crossing direction. The IR-derived count and the ByteTrack-derived count will be fused: where a single IR beam-break event is logged but ByteTrack detects multiple IDs crossing the threshold, the vision count will override, correcting for simultaneous multi-passenger events that infrared sensors alone cannot reliably resolve. The corrected passenger count and GPS data will be written to Firebase, where they will be made available to the Flutter mobile application through real-time listeners. The Python-based Random Forest regression model will receive time of day, day of week, weather condition, and historical passenger counts as inputs and produce a predicted passenger load. ETA will be computed dynamically from the vehicle's current GPS speed and position, historical segment travel times, and the OSRM-derived road distance to the nearest route-accessible stopping point derived through geospatial snapping of the commuter's submitted destination coordinate. Commuter "I'm Waiting" coordinates submitted through the mobile application will be written directly to Firebase in real time and rendered as real-time GPS-submitted markers on the commuter-facing, driver-facing, and operator-facing map interface. On the interface layer, Blynk Cloud will present the ESP32-S3 telemetry stream as a real-time dashboard for the driver and dispatch operators, while the Flutter application will subscribe to Firebase listeners and render all processed outputs in real time.
+
+The outputs of the system will represent the actionable information delivered to commuters, jeepney operators, and transport planning authorities along the Malinta–Novaliches route. The Flutter mobile application will present a live vehicle map displaying real-time jeepney positions as moving markers on a digital map interface. The passenger load status indicator will communicate current vehicle occupancy using a three-tier classification — Available, Near-Full, or Full — derived from the fused IR and ByteTrack-corrected passenger count. The ETA panel will present the estimated arrival time of the nearest jeepney at the nearest route-accessible stopping point, enabling commuters to make informed boarding decisions. Route path visualization will render the complete Malinta–Novaliches corridor as a polyline overlay on the map. The commuter demand mapping will display the real-time locations of waiting commuters as GPS-submitted markers on the map interface, communicating waiting commuter positions to drivers and dispatch operators to support dispatch decisions. The Blynk operator dashboard will deliver real-time passenger count, GPS lock and LTE signal indicators, and system health status flags to the jeepney driver and dispatch operators. System performance evaluation metrics — including GPS positional accuracy expressed as mean Haversine error in meters, passenger counting accuracy comparing IR with YOLOv8n and ByteTrack fused counts against ground truth, Mean Absolute Error (MAE), Root Mean Square Error (RMSE), and coefficient of determination (R²) for load prediction, ETA mean absolute deviation in seconds, commuter marker display success rate, marker positional accuracy expressed as mean Haversine error in meters, and marker display latency in seconds, and Likert-scale usability scores on Perceived Usefulness (PU) and Perceived Ease of Use (PEOU) — will constitute the measurable outcomes used to assess overall system effectiveness.
+
+A feedback mechanism will connect the output stage back to the process stage. Vision-corrected passenger counts accumulated during active route operation will be fed back into the Random Forest model as additional labeled training data at defined retraining intervals. ETA deviation logs are stored separately as performance diagnostics and do not feed into the RF retraining pipeline. The use of vision-corrected counts as retraining input will ensure progressively higher-fidelity ground truth as operational data from the Malinta–Novaliches corridor accumulates, improving load prediction accuracy over time.
+
+Statement of the Problem 
+
+This study aims to design, develop, and evaluate FlowJeep: a machine learning-based real-time jeepney tracking and passenger load prediction system with commuter demand mapping. Specifically, it seeks to answer the following research questions:
+
+What is the current state of public transport monitoring in the target routes in terms of: 
+
+1.1Average waiting time and frequency of overloaded vehicles? 
+
+1.2Level of commuter awareness of and access to real-time jeepney information along the target routes? 
+
+What is the status of development of FLOWJEEP designed using the Agile model in terms of:
+
+2.1Camera Vision, Infrared Sensors, and GPS Module
+
+2.2Software Development Application and Machine Learning Prediction Model
+
+2.3Data Communication and Cloud-Based Infrastructure
+
+What is the level of acceptability of the system in terms of: 
+
+3.1 Functional Suitability 
+
+3.2 Usability 
+
+3.3 Reliability 
+
+3.4 Performance Efficiency 
+
+3.5 Security 
+
+How effective is the overall system in terms of: 
+
+4.1Real-time vehicle location tracking and route path visualization?
+
+4.2Automated passenger inflow/outflow counting with load status indicators?
+
+4.3Random Forest machine learning-based passenger load prediction?
+
+4.4 Dynamic Estimated Time of Arrival (ETA) computation via route-constrained geospatial snapping to the nearest jeepney-accessible stopping point?
+
+4.5 Real-time display accuracy and latency of commuter waiting location markers derived from mobile-submitted GPS coordinates?
+
+Hypothesis 
+
+This study is guided by the following null and alternative hypotheses, structured across five dimensions of system evaluation corresponding to the specific research questions of this study. The hypotheses for this study are as follows:
+
+Hypothesis 1: Level of System Acceptability 
+
+H₀: The mean acceptability rating of FlowJeep across each of the five ISO/IEC 25010:2023 software quality characteristics, namely Functional Suitability, Usability, Reliability, Performance Efficiency, and Security, does not reach the minimum "Good" threshold.
+
+Hₐ: The mean acceptability rating of FlowJeep across each of the five ISO/IEC 25010:2023 software quality characteristics, namely Functional Suitability, Usability, Reliability, Performance Efficiency, and Security, reaches at least the "Good" threshold.
+
+Hypothesis 2: GPS Positional Accuracy
+
+H₀: The mean Haversine positional error of FlowJeep's GPS-recorded vehicle coordinates against field-verified ground-truth coordinates along the Malinta–Novaliches corridor equals or exceeds 13 meters.
+
+Hₐ: The mean Haversine positional error of FlowJeep's GPS-recorded vehicle coordinates against field-verified ground-truth coordinates along the Malinta–Novaliches corridor is less than 13 meters, consistent with the upper bound of acceptable positional accuracy for consumer-grade GPS receivers under urban multipath conditions.
+
+Hypothesis 3: ETA Computation Accuracy
+
+H₀: The mean absolute deviation between FlowJeep's system-computed estimated time of arrival and the actual vehicle arrival times at route-accessible stopping points along the Malinta–Novaliches corridor equals or exceeds 90 seconds.
+
+Hₐ: The mean absolute deviation between FlowJeep's system-computed estimated time of arrival and the actual vehicle arrival times at route-accessible stopping points along the Malinta–Novaliches corridor is less than 90 seconds, indicating that computed ETA falls within an operationally acceptable margin relative to actual arrival at corridor speeds.
+
+Hypothesis 4: Passenger Counting Accuracy and Load Prediction Performance
+
+H₀: There is no significant difference among the passenger counts produced by the fused infrared-and-vision system using IR, YOLOv8n, and ByteTrack, the Random Forest model's predicted passenger load, and the field-observer ground-truth counts along the Malinta–Novaliches corridor.
+
+Hₐ: There is a significant difference among the fused IR-and-vision counts, the Random Forest predicted load, and field-observer ground-truth counts along the Malinta–Novaliches corridor, with post-hoc analysis confirming that both the fused system and the prediction model produce significantly closer agreement with ground truth.
+
+Hypothesis 5: Commuter Technology Acceptance 
+
+H₀: The mean Perceived Usefulness and mean Perceived Ease of Use scores of daily commuters on the Malinta–Novaliches route do not reach the “Good” level on the five-point scale, indicating no positive adoption intent for FlowJeep as measured by the Technology Acceptance Model.
+
+Hₐ: The mean Perceived Usefulness and mean Perceived Ease of Use scores of daily commuters on the Malinta–Novaliches route reach or exceed the “Good” level on the five-point scale, indicating that FlowJeep demonstrates acceptable commuter adoption intent as measured by the Technology Acceptance Model.
+
+Hypothesis 6: Commuter Waiting Location Marker Display Reliability
+
+H₀: The real-time display success rate of commuter waiting location markers submitted via the FlowJeep 'I'm Waiting' feature does not meet the minimum reliability threshold of 90% under field evaluation conditions on the Malinta–Novaliches corridor.
+
+Hₐ: The real-time display success rate of commuter waiting location markers submitted via the FlowJeep 'I'm Waiting' feature meets or exceeds the 90% reliability threshold under field evaluation conditions on the Malinta–Novaliches corridor.
+
+Scope and Limitations of the Study
+
+This study designs, develops, and evaluates FlowJeep: a machine learning-based real-time jeepney tracking and passenger load prediction system with commuter demand mapping. The system covers six integrated functions: (1) real-time GPS-based vehicle location tracking displayed on a digital map interface; (2) automated bidirectional passenger counting using infrared sensors and camera-based vision verification, with a three-tier load status indicator; (3) dynamic estimated time of arrival computation using route-constrained geospatial snapping, wherein user-selected destination coordinates are projected to the nearest jeepney-accessible roadside point along the route polyline, and ETA is calculated to that snapped point using real-time GPS data and historical segment travel profiles; (4) route path visualization for each tracked vehicle; (5) real-time commuter demand mapping generated from GPS coordinates submitted by waiting passengers through the mobile application; and (6) a Random Forest regression model for short-term passenger load prediction using historical ridership data, time of day, day of week, and weather conditions as inputs.
+
+The study will be conducted on the Malinta–Novaliches jeepney route in Metro Manila, deployed on two prototype traditional jeepney units operated by MAVANODA. This corridor was selected because of its high daily commuter volume and active fleet operations, conditions that produce the passenger event frequency necessary for field evaluation of all system components. The primary beneficiaries are daily commuters on the target route. Secondary beneficiaries include jeepney operators and cooperatives, and transport planning authorities such as the LTFRB and MMDA. The study addresses the complete absence of real-time passenger information infrastructure on Philippine jeepney routes, which forces commuters to wait without knowledge of vehicle location, occupancy, or arrival time. All data collection, hardware installation, and field testing will be conducted within the academic year 2026–2027, with the machine learning model trained on vision-corrected ridership data accumulated during the field-testing phase.
+
+The study operates under several constraints. All performance metrics are derived from the Malinta–Novaliches corridor under MAVANODA conditions, and results may not generalize routes with different road geometry, fleet composition, or traffic density. The two-unit prototype deployment limits training data volume, which reduces early-phase model accuracy before sufficient labeled ridership data accumulates through the feedback retraining loop. System performance depends on stable 4G LTE connectivity, and corridor segments with degraded signals will introduce transmission delays that temporarily reduce display accuracy. The commuter demand mapping feature requires passengers to install the Flutter application and actively trigger the "I'm Waiting" function, so spatial completeness of demand markers is bounded by adoption rate, which this study does not control. GPS positional accuracy for both vehicle tracking and commuter markers is subject to multipath interference from urban buildings, and passenger counting accuracy is additionally limited by simultaneous multi-passenger crossings that exceed the correction capacity of the fused IR-vision system, though YOLOv8n and ByteTrack mitigate the most common failure cases. Additionally, the two-unit deployment constrains training data volume to approximately 9,600–12,000 labeled trip-segment records across the full evaluation period, compared to the multi-year, multi-route datasets used in the cited machine learning benchmarks. This limitation is acknowledged, and the R² = 0.739 benchmark from Rashvand et al. (2025) is treated as an external comparative reference rather than a fixed performance gate. The sprint acceptance threshold during development is set at R² ≥ 0.50. Finally, field testing is confined to the academic year 2026–2027, and the June–November wet season ridership patterns may not be fully captured within the available evaluation window.
+
+ Significance of the Study
+
+To Commuters: Daily commuters on the Malinta–Novaliches corridor gain access to vehicle locations, occupancy status, and arrival times before a jeepney reaches their stop. Waiting time is no longer opaque. Commuters can decide when to leave, which vehicle to board, or whether to walk to the next stop based on actual data rather than guesswork.
+
+To Jeepney Operators and Cooperatives: MAVANODA and comparable cooperatives gain a fleet monitoring tool that currently does not exist for them. Passenger demand maps and peak-hour ridership logs give dispatchers objective data for scheduling and route adjustments, replacing verbal driver reports as the only information source.
+
+To Transport Regulators (LTFRB, MMDA, DOTr): The spatial demand data FlowJeep accumulates, where commuters wait, when loads peak, which corridor segments are underserved, feeds directly into the evidence base that route planning and the PUV Modernization Program require but rarely have access to at the jeepney scale.
+
+To Academic Researchers: The jeepney remains underrepresented in global ITS research despite carrying more Metro Manila commuters daily than any other mode. This study contributes a working prototype built under Philippine deployment constraints, informal operations, limited operator capital, high-density urban corridors, and provides replicable findings on low-cost sensor fusion, Random Forest demand prediction, and mobile crowdsensing in paratransit contexts.
+
+To Future Developers and Engineers: The documented hardware configuration, Firebase-MQTT data pipeline, and ML inference architecture form a baseline that future work can extend, toward fare integration, multi-route coordination, or city-scale transport dashboards, without redesigning the core system from scratch.
+
+Definition of Terms 
+
+ Application Programming Interface (API). A web-based interface that allows      one software system to programmatically request and receive structured data from an external service over a network connection. The FlowJeep backend server queries the OpenWeatherMap API to retrieve real-time temperature, humidity, and weather condition codes used as input features for the Random Forest passenger load prediction model.
+
+ Circular Error Probable (CEP). It provides a theoretical reference for GPS positional precision. In FlowJeep's field evaluation, positional accuracy is measured as the mean Haversine distance between system-reported coordinates and field-verified reference coordinates along the Malinta–Novaliches corridor, where multipath interference from dense urban structures degrades fix quality.
+
+Digital Video Port (DVP). A parallel digital interface standard used to transfer uncompressed image data from a camera sensor to a host processor at high frame rates, without the encoding overhead of serial protocols. The DVP interface on the ESP32-S3 microcontroller connects directly to the Arducam OV2640, enabling the microcontroller to receive raw image frames and compress them into JPEG format before transmission to the backend server.
+
+Flutter. A cross-platform mobile application development framework created by Google that compiles a single codebase to native Android and iOS applications. Flutter is used to build the commuter-facing mobile application that displays real-time jeepney positions, passenger load status, ETA at specific commuter point, route path visualization, and commuter demand markers through persistent Firebase Realtime Database listeners.
+
+General-Purpose Input/Output (GPIO). A set of programmable digital pins on a microcontroller that can be individually configured as either signal inputs or outputs and assigned to generate hardware interrupt signals when an external electrical state changes. The E18-D80NK infrared sensors are connected to GPIO interrupt pins on the ESP32-S3; each beam-break event generates an interrupt that the microcontroller reads to determine the direction of passenger movement.
+
+Ground Truth. Manually recorded, field-observer-verified values used as the reference baseline against which a system's automated outputs will be evaluated for accuracy. Ground truth refers specifically to: (1) passenger counts recorded by a trained field observer riding each instrumented jeepney during evaluation runs, used to assess passenger counting and load prediction accuracy; and (2) GPS coordinates measured at ten pre-selected fixed reference points along the corridor using a reference-grade GPS device, used to quantify vehicle tracking and ETA positional error.
+
+NMEA Sentence. A standardized text-based data format defined by the National Marine Electronics Association for transmitting positioning and navigation data from GPS receivers to connected processors. NMEA sentences encode latitude, longitude, speed, heading, timestamp, and satellite fix quality in comma-delimited text fields. The u-blox NEO-6M GPS module outputs NMEA sentences via UART to the ESP32-S3, which parses each sentence to extract the coordinate and speed values used for vehicle tracking, ETA computation, and route path rendering.
+
+NoSQL Database. A category of database management system that stores and retrieves data without requiring a fixed tabular schema, instead supporting flexible data structures such as key-value pairs, documents, or graphs, suited to applications requiring frequent data structure changes or real-time synchronization across multiple clients. Firebase Realtime Database is the NoSQL system that stores and distributes GPS coordinates, passenger count updates, and commuter demand markers to all connected FlowJeep application instances.
+
+OpenWeatherMap API. A web-based service that provides programmatic access to real-time weather observations and forecasts for any geographic location via HTTP requests. In FlowJeep, current weather data retrieved from this service — temperature, humidity, and weather condition code — serves as contextual input features to the passenger load prediction model.
+
+Paratransit. Informal or demand-responsive public transport services that operate outside the fixed-route, fixed-schedule frameworks of formal bus and rail systems, typically characterized by flexible routing, operator-determined departure times, and individually owned or cooperatively managed vehicles. Paratransit refers to the traditional jeepney network in Metro Manila, which operates without published timetables, assigned stop infrastructure, or centralized dispatch, and which is underrepresented in global Intelligent Transportation System research relative to formal transit modes.
+
+Polyline. A sequence of connected geographic coordinates rendered as a continuous line on a digital map interface, used to trace a road path or route boundary. Polyline refers to the map overlay that renders the full extent of the Malinta–Novaliches corridor in the Flutter application, serving as the spatial boundary within which vehicle position markers and commuter demand markers are displayed.
+
+Publish-Subscribe Architecture. A messaging pattern in which data producers emit payloads to a named channel without addressing specific recipients, and data consumers register interest in that channel and receive all published payloads automatically. The FlowJeep system follows this architecture: the ESP32-S3 on-board unit publishes GPS and passenger count data to Firebase Realtime Database via MQTT, and all subscribed Flutter application instances receive those updates simultaneously through persistent listeners, without polling.
+
+Sprint. A fixed-duration development cycle within the Agile methodology, typically spanning one to four weeks, during which a defined set of design, implementation, and testing tasks is executed and reviewed before the next cycle's requirements are finalized. FlowJeep is built through successive Agile sprints in which hardware calibration results, corridor observations, and commuter feedback from each completed sprint directly shape the requirements of the next.
+
+Universal Asynchronous Receiver-Transmitter (UART). A hardware serial communication protocol that transmits data as a sequential bit stream over a single wire at a configured baud rate, without requiring a shared clock signal between the transmitting and receiving devices. The u-blox NEO-6M GPS module communicates with the ESP32-S3 microcontroller via UART, delivering NMEA-formatted positional sentences at the configured update interval for parsing and onward transmission to the backend server.
+
+Vision-Corrected Count. A passenger count value produced when the ByteTrack-overridden YOLOv8n detection result replaces an infrared-derived count during a simultaneous multi-passenger boarding or alighting event, yielding a higher-fidelity occupancy figure than infrared sensors alone can produce. Vision-corrected counts serve as the labeled training data for the Random Forest model, with retraining at defined intervals using accumulated field data to progressively improve prediction accuracy over the course of system operation.
+
+WebSocket. A full-duplex communication protocol over a single persistent TCP connection that enables a server to push data to connected clients at any time, without clients initiating repeated polling requests. Firebase Realtime Database maintains persistent WebSocket connections to each active Flutter application instance, enabling the server to push GPS coordinate updates, passenger count changes, and commuter demand marker additions to all connected clients immediately upon receipt from the vehicle unit.
+
+Chapter 2
+
+REVIEW OF LITERATURE AND STUDIES
+
+This chapter examines the body of knowledge that directly informs the design, development, and evaluation of FlowJeep. The review is organized thematically across eight domains: the documented transit conditions that motivate the study; commuter access to real-time information in Philippine paratransit; existing operator monitoring practices; hardware sensing technologies for passenger detection and vehicle tracking; machine learning approaches to transit demand prediction; route-constrained destination resolution and ETA computation for informal transit; data communication and cloud infrastructure for IoT-based transit systems; and software quality evaluation frameworks applicable to transit platforms. Both local Philippine sources and international literature are integrated within each theme, rather than treated in separate sections, to surface the gap between global ITS practice and Philippine jeepney-specific deployment conditions that FlowJeep will directly address. 
+
+  Thematic Organization of Literature and Studies
+
+  Average Waiting Time and Frequency of Overloaded Vehicles
+
+The operational conditions that commuters face on Metro Manila's jeepney network are characterized by two structural problems that reinforce each other: persistent overcrowding and complete absence of schedule information. These are not isolated failures of individual operators; they are systemic properties of an informal paratransit model operating without digital monitoring infrastructure.Understanding the documented scale and consequences of both conditions establishes the practical necessity for a real-time tracking and load prediction system. 
+
+Overcrowding on Metro Manila jeepneys is a consistent finding across commuter surveys conducted over multiple years. Zulueta et al. (2024) surveyed Filipino commuters and found that overcrowding, discomfort, and extended waiting periods were the three most frequently recurring themes in how participants described their daily commute experience. The study documented commuters tolerating wait times significantly beyond any informal expectation of frequency and confirmed that passenger loads regularly exceeded vehicle capacity during both morning and afternoon rush periods. Critically, Zulueta et al. framed this not as an operator compliance failure but as a structural outcome of demand-supply imbalance, a characterization that shifts the problem from individual driver behavior to system-level information and capacity management. Service quality perceptions, the study concluded, depended heavily on operators' ability to manage occupancy consistently across trips, a consistency that cannot be achieved without real-time occupancy data.
+
+Tiglao, Veyra, and Tolentino (2022) approached the same problem from a service quality perception framework, administering a structured survey instrument to Metro Manila public transport users across multiple service dimensions including reliability, comfort, safety, crowding conditions, and schedule adherence. The findings converge with Zulueta et al. (2024) on overcrowding as a primary driver of dissatisfaction but add a second, analytically distinct dimension: scheduling unpredictability. In Metro Manila's jeepney system, where no enforced timetables or fixed departure headways exist, commuters at a given stop have no institutional mechanism for estimating how long they will wait. The arrival of the next vehicle depends on driver behavior, traffic conditions, and route demand; all variables opaque to the waiting commuter. Tiglao et al. (2022) characterized the combination of overcrowding and scheduling unpredictability as the defining experiential problem of Metro Manila commuting: passengers face vehicles that may be full when they arrive, with no information about when a vehicle with available space will follow. This dual uncertainty is the specific operational gap that FlowJeep's real-time occupancy display and ETA computation are designed to close.
+
+The consequences of this information absence extend beyond individual commuter inconvenience. Torrepadula et al. (2024) surveyed research published between 2009 and 2023 across metro and bus systems globally, found that waiting times and in-vehicle crowding intensify as demand exceeds supply, producing downstream effects that include measurable increases in passenger stress, reduced workplace productivity, and declining public transport ridership. The review found the most severe capacity-demand gaps concentrated in urban routes in rapidly developing cities, precisely the conditions that characterize Metro Manila's NCR jeepney corridors. It concluded that data-driven monitoring tools function as a prerequisite for systematic overloading intervention, rather than as a supplementary enhancement to otherwise functional operations. This framing places real-time occupancy tracking systems not in the category of technological convenience features but in the category of basic operational infrastructure for high-density informal transit networks.
+
+Understanding what drives commuters away from public transport also requires examining how they weigh competing service attributes. Mayo and Taboada (2022) applied the Analytic Hierarchy Process, a structured multi-criteria decision-making methodology that quantifies relative factor importance through pairwise comparison, to identify the determinants of public transport mode choice among commuters in Metro Cebu, Philippines. Travel time ranked as the most important factor, followed by comfort, safety, and cost. The primacy of travel time in Philippine commuter decision-making carries a direct implication for the design of transit information systems: reducing the experienced duration of travel, which includes waiting time, carries greater weight with commuters than cost or comfort improvements alone. Real-time information that enables commuters to make informed decisions about when to board, which vehicle to take, and whether to walk to a different stop directly targets the attribute that Metro Cebu commuters, and by extension Metro Manila commuters facing comparable paratransit conditions, value most.
+
+Level of Commuter Awareness of and Access to Real-Time Jeepney Information
+
+The information gap that defines the Metro Manila jeepney commuter experience is both empirically documented and structurally embedded in the absence of any digital passenger information infrastructure for Philippine paratransit routes. While commuters in cities with formal transit systems can access real-time vehicle positions through agency applications, departure boards, or SMS alerts, jeepney commuters in Metro Manila have historically had no comparable access to vehicle location, occupancy status, or estimated arrival time, and the few attempts to provide this information have reached only narrow segments of the commuter population.
+
+Robles et al. (2024) documented the information asymmetry facing Metro Manila commuters through a study centered on urban commuting experiences among female passengers. The study found that most participants had no reliable mechanism for determining how full an approaching jeepney was before it arrived at their stop, and no basis for estimating how long they would wait. Participants attributed this gap directly to the absence of digital passenger information infrastructure on paratransit routes and reported relying instead on visual inspection of vehicles as they approached, informal information exchange with other waiting commuters, or accumulated personal experience with a particular route's typical frequency at different times of day. The study argued that bridging this information gap through real-time tools would measurably reduce commuter anxiety and improve perceived safety, particularly for vulnerable populations whose daily travel decisions are shaped not just by destination but by the perceived risks of waiting in uncertain conditions.
+
+The MIT Atlas of Popular Transport project, while originating from the Massachusetts Institute of Technology, addressed Metro Manila's information gap from a geographic rather than a behavioral angle. The project deployed a mobile application to GPS-map jeepney and bus routes throughout Manila, with researchers, including Filipino participants, systematically logging passenger boarding and alighting points, documenting route variations, and recording the locations of informal stops not recognized in official government databases. The output was one of the first comprehensive spatial inventories of Manila's public transport network. The project's most significant finding was that a substantial proportion of active jeepney routes operated entirely outside official government records. The actual geographic extent of Manila's jeepney network, the routes commuters used every day, had never been formally documented in any structured, publicly accessible information system. This finding reveals a foundational layer of the information gap: the problem is not only that real-time vehicle positions are unavailable but that the routes themselves lacked formal digital representation until research-driven mapping efforts created that record. Any real-time tracking system for Manila jeepneys must therefore operate on a route infrastructure that was only recently mapped, and that continues to evolve informally as demand patterns shift.
+
+Ragunton et al. (2024) represents the most directly comparable Philippine antecedent, the JeePS, to FlowJeep in the literature. The researchers developed a web and mobile application platform integrating GPS-based vehicle tracking, route and jeepney information display, a commuter feedback and reporting system, rough time estimation for vehicle arrival, a fare matrix reference, and a passenger demand module. The system's stated motivation was the persistent inadequacy of commuter-facing information for Philippine public utility vehicles. Ragunton et al. attributed this inadequacy specifically to the absence of structured, accessible, real-time information, not to any intrinsic limitation of jeepney operations that would prevent technology deployment. The system demonstrated that a mobile platform could aggregate multiple information streams relevant to jeepney commuters, but the study acknowledged several limitations: arrival time estimation was described as rough rather than model-derived, and the passenger demand module did not incorporate predictive modeling. These limitations define the gap that FlowJeep addresses through machine learning-based load prediction and bidirectional sensor-verified passenger counting.
+
+JeePS 2.0 (Decena et al., 2026) expanded the foundational real-time tracking capabilities established by the original JeePS platform through the introduction of improved GPS-based web and mobile route monitoring, approximate arrival estimation refinements, and a foundational passenger demand module for commuter visibility. The study further validated commuter acceptance of digital jeepney information systems in the Philippine context and demonstrated the operational feasibility of extending real-time transport information platforms beyond simple route visualization. However, JeePS 2.0 remained limited to descriptive monitoring functions, relying on direct GPS transmission and heuristic estimation without automated passenger occupancy verification, machine learning-based load forecasting, real-time commuter demand mapping, or predictive ETA modeling. These limitations define the next-stage capability gap that FlowJeep addresses through hybrid sensor fusion, computer vision-assisted passenger counting, Random Forest demand prediction, and commuter-driven spatial demand intelligence
+
+Existing Methods Used by Operators to Monitor Vehicle Location and Passenger Load
+
+Philippine public transport operators have historically relied on manual, informal mechanisms to monitor vehicle position and passenger load, methods that produce no structured data, allow no real-time visibility, and cannot scale to inform either dispatch decisions or commuter-facing information systems. Understanding these existing practices is necessary to contextualize both the technical opportunity for IoT-based systems and the operational environment into which FlowJeep is deployed.
+
+Ignacio et al. (2024) documented current vehicle monitoring practices among Philippine public transport operators on rural and semi-urban routes. Before the IoT-based system they introduced, route operators had no formal mechanism for tracking vehicle position or passenger count in real time. Drivers reported stops and load status verbally or via mobile phone calls to dispatchers. No logs were maintained, no positional data was recorded, and dispatch decisions were made on the basis of driver judgment and dispatcher experience rather than objective vehicle location data. The study's intervention, an Arduino Mega microcontroller paired with a NEO-6M GPS module, an ESP8266 Wi-Fi module, and infrared sensors, produced geolocation accuracy and occupancy data that substantially exceeded what manual reporting had provided, even at low hardware cost. The system was evaluated over a 14-kilometer national highway route and received acceptable performance ratings from surveyed users. Ignacio et al.'s findings establish two critical points: the baseline for Philippine paratransit vehicle monitoring is verbal reporting with no digital record, and the gap between that baseline and sensor-derived data is large enough to justify deployment even with modest hardware.
+
+Micko et al. (2023) reviewed the range of IoT sensor technologies deployed across transportation applications and evaluated their suitability for different monitoring objectives. GPS trackers, inductive loop detectors, radar sensors, and camera-based systems were examined across deployed use cases. The review found that GPS-based fleet management is the most widely adopted operator monitoring tool globally, but that standalone GPS provides no passenger load information. Knowing where a vehicle is does not tell an operator how many passengers are aboard or whether the vehicle should be dispatched to a particular stop. Micko et al. (2023) concluded that modern intelligent transport systems require multi-sensor architectures that pair location tracking with occupancy counting to address both dimensions of fleet monitoring simultaneously. This conclusion directly shapes FlowJeep's hardware design, which treats GPS and passenger counting as paired subsystems rather than independent functions: the NEO-6M module and the E18-D80NK infrared sensor array are both components of a unified on-board unit, and the Firebase Realtime Database receives location and occupancy data in the same transmission payload.
+
+ Infrared Sensors for Passenger Counting
+
+Radovan et al. (2024) conducted a comprehensive review of technologies and algorithms used for automatic passenger counting in public transit, evaluating infrared sensors, weight sensors, ultrasonic sensors, RFID, Wi-Fi presence detection, Bluetooth, LiDAR, and AI-based camera systems across real-world deployments. The review's findings on infrared sensors are directly relevant to FlowJeep's design decisions. Infrared beam-break sensors offer low unit cost, ease of installation, and high reliability under conditions where passengers cross the detection threshold one at a time. Under crowded boarding conditions, where two or more passengers cross simultaneously, where a boarding passenger partially overlaps with an alighting passenger, or where passengers linger in the doorway, IR accuracy degrades because the sensor cannot distinguish how many bodies interrupted the beam or resolve crossing direction from a single-beam event. 
+
+Radovan et al. (2024) proposed that multi-modal sensor combinations, specifically pairing IR counting with a supplementary detection method, provide the most robust solution for high-density transit environments. This recommendation directly informed FlowJeep's sequential two-sensor E18-D80NK configuration, in which the order of beam-break events across two sensors positioned in sequence at the jeepney doorway determines crossing direction, and the YOLOv8n camera-based verification layer provides an override count when ByteTrack detects multiple person IDs crossing the threshold in a single event. The IR sensors handle the majority of boarding and alighting events accurately and at low computational cost; the camera layer activates on IR-triggered events and corrects the count when the vision-derived crossing count exceeds the IR-derived count. This architecture implements Radovan et al.'s core recommendation while constraining camera processing to triggered events rather than continuous inference, reducing server-side computational load.
+
+Jurak et al. (2023) evaluated passive infrared sensors in transit vehicle deployment conditions and found that sensor placement geometry, the angle, height, and separation between sensors, significantly affects accuracy under varied passenger movement patterns. Installations where sensor separation was insufficient to resolve direction of travel for slow-moving or hesitant passengers produced systematic counting errors that accumulated over a route. The study recommended a minimum inter-sensor spacing calibrated to typical doorway transit speed, a design consideration that FlowJeep addresses through the sequential placement of two E18-D80NK sensors at the jeepney doorway threshold.
+
+Camera-Based Vision Systems and Computer Vision Models
+
+Camera-based AI counting systems achieve higher accuracy than infrared sensors in high-density conditions but introduce considerations of cost, privacy, and computational demand that must be managed in a practical transit deployment. Radovan et al. (2024) noted that while camera systems outperform infrared in simultaneous multi-passenger events, they raise data privacy considerations in public transit contexts and require more substantial computational infrastructure for real-time inference. FlowJeep manages both constraints: the Arducam OV2640 captures JPEG frames only on IR-triggered events rather than continuously, limiting the volume of image data transmitted; and person detection is performed at the backend server using YOLOv8n, the nano variant of YOLOv8, chosen for its inference speed relative to accuracy tradeoff under the latency constraints of real-time transit monitoring, rather than on the resource-constrained ESP32-S3. 
+
+Velastin et al. (2022) deployed a video camera system on metropolitan trains to detect and count boarding and alighting passengers, finding that peak-hour occupancy levels regularly exceeded designed vehicle capacity by 30 to 45 percent. Their system demonstrated that camera-based detection in the confined space of a transit vehicle doorway is technically feasible at scale, and that the data produced reveals capacity violation patterns that unaided occupancy management would not detect or record. For FlowJeep's context, jeepneys with a nominal capacity of 16 to 22 passengers and high commuter pressure during rush periods, camera-verified occupancy counting addresses the same measurement gap at a scale appropriate to the vehicle type.
+
+The qualitative commuter survey findings of Zulueta et al. (2024) and Tiglao et al. (2022) on jeepney overcrowding in Metro Manila reflect the same systematic capacity violations that Velastin et al. quantified through camera monitoring, grounding the subjective commuter experience in a measurable operational reality that sensor-verified occupancy counting can directly address
+
+GPS Modules for Vehicle Tracking and ETA Computation
+
+The u-blox NEO-6M GPS module used in FlowJeep is among the most widely deployed GPS receivers in IoT transit applications in the Philippine context, appearing in the systems developed by Ignacio et al. (2024), the PaRA device (2023), and PAYSADA (2025). Across these deployments, the NEO-6M has demonstrated reliable positional data acquisition under urban conditions, with the primary accuracy limitation being multipath interference from buildings in high-density urban corridors, a condition that affects all consumer-grade GPS modules and is addressed in FlowJeep through Haversine-based position error measurement during field evaluation rather than through hardware selection alone. 
+
+Costa et al. (2023) analyzed GPS-derived mobility data from smartphone applications fused with automatic vehicle location (AVL) data and confirmed that GPS positional streams from both mobile and vehicle-mounted devices carry sufficient geographic fidelity to accurately represent route paths, identify boarding and alighting locations, and compute travel time variability. Their fusion methodology, which combined real-time GPS fixes with historical segment data to improve trajectory accuracy in urban canyons, mirrors FlowJeep's ETA computation approach: real-time GPS position is combined with historical segment travel times and remaining route distance to produce a weighted arrival estimate at the nearest route-accessible stopping point resolved through geospatial snapping. Costa et al.'s empirical confirmation of GPS fidelity for route path representation in urban environments directly supports the adequacy of the NEO-6M as the positional data source for FlowJeep's Flutter map overlay and ETA pipeline. 
+
+Tan and Valdez (2023) examined the service quality of the Philippine public transport service contracting program using electronic device output data and confirmed that sensor-based and GPS-derived data collection methods are both feasible and effective for evaluating PUV service quality in the Philippine operating environment. This contextual validation is significant: the feasibility of deploying sensing hardware on Philippine public utility vehicles has been questioned on grounds of vehicle heterogeneity, operator resistance, and the physical constraints of retrofitting hardware onto vehicles not designed for sensor installation. Tan and Valdez's findings establish that electronic monitoring is achievable within the Philippine PUV context, providing a basis for the hardware deployment approach adopted in FlowJeep. 
+
+Ensemble Models for Passenger Demand Prediction
+
+AlKhereibi et al. (2023) evaluated multiple machine learning models for metro ridership prediction, Random Forest, Gradient Boosting, and Extreme Gradient Boosting (XGBoost), using 12 input parameters including time of day, day of week, station identity, and land use density types. The study found that ensemble tree-based models, specifically Random Forest and XGBoost, consistently outperformed regression-based approaches across all conditions tested. The performance advantage of ensemble methods was largest at stations with high temporal variance in ridership, locations where demand patterns changed substantially between weekday and weekend, or between peak and off-peak periods, because ensemble models capture non-linear feature interactions that linear regression cannot represent. AlKhereibi et al.'s findings established Random Forest as a well-validated choice for transit demand prediction tasks where the feature set combines categorical temporal variables (day type, time bin) with continuous environmental inputs. 
+
+Rashvand et al. (2025) provided the most direct empirical benchmark for FlowJeep's load prediction model. The study evaluated five machine learning models, ANFIS, Random Forest Regression, Gradient Boosting Machine, Support Vector Regression, and k-Nearest Neighbors, on a one-year dataset from 155 bus lines in Mashhad, Iran, incorporating fare collection records, meteorological variables, Air Quality Index, and day type classifications derived through K-Means clustering. Random Forest Regression achieved the strongest performance across all tested models, with a coefficient of determination (R²) of 0.739. Two findings from Rashvand et al. carry specific design implications for FlowJeep beyond the general validation of Random Forest. First, weather variables, temperature, humidity, and condition code, were not treated as supplementary or optional inputs but as features whose removal measurably degraded prediction accuracy. This confirms FlowJeep's decision to integrate OpenWeatherMap API data as a live inference input rather than omitting weather from the prediction pipeline on the assumption that its contribution is marginal. Second, feature importance rankings in Rashvand et al.'s analysis allowed operators to identify which variables drove demand on specific route segments. This interpretability property of Random Forest, its capacity to produce per-feature importance scores in addition to point predictions, makes it operationally useful beyond pure prediction: route planners using FlowJeep data could eventually examine feature importance outputs to understand which temporal or weather conditions most strongly predict high-demand periods on the Malinta-Novaliches corridor.
+
+Velastin et al. (2022) examined machine learning approaches for urban public transport demand prediction across multiple international transit systems and found that models incorporating both historical ridership data and real-time contextual inputs consistently outperformed models trained on historical data alone. The study identified the quality and granularity of the training dataset as the primary limiting factor for prediction accuracy in transit applications, a finding that reinforces FlowJeep's design choice to use vision-corrected passenger counts as training data rather than relying on driver-reported figures or estimated occupancy, which would introduce systematic bias into the labeled dataset.
+
+The documented contribution of weather variables to prediction accuracy across multiple transit studies is particularly relevant for a Manila deployment. The Philippine climate produces distinct wet and dry seasons with rainfall patterns that sharply affect pedestrian mobility and commuter route behavior. During heavy rainfall events, which are frequent along Metro Manila corridors during the June-November wet season, jeepney ridership on covered routes tends to spike while walking and cycling options become less available. A prediction model that excludes weather data would systematically underpredict demand during these periods, producing inaccurate load estimates precisely when commuters most need accurate information to plan their travel. Rashvand et al.'s (2025) empirical confirmation that weather data removal measurably degrades model output directly validates, including OpenWeatherMap API inputs as non-optional features in FlowJeep's prediction pipeline.
+
+MQTT as the Transit IoT Communication Protocol
+
+MQTT, Message Queuing Telemetry Transport, was developed specifically for constrained network environments and machine-to-machine communication, making it functionally appropriate for IoT applications that require high-frequency, low-overhead transmission over cellular connections. Venkatapathi et al. (2024) benchmarked MQTT against conventional HTTP-based data transmission in a real-time bus tracking system and found that MQTT substantially reduced both bandwidth consumption and server-side resource usage under the continuous, high-frequency transmission demands of transit monitoring. The authors characterized MQTT as the communication foundation of their system precisely because transit IoT imposes a transmission profile, short payloads sent at regular intervals over potentially degraded cellular connections, for which HTTP's request-response overhead is inefficient. This performance advantage compounds over the operational life of a deployed system: a vehicle that transmits GPS and passenger count data every two to five seconds over a full operating day generates thousands of transmission events, and the bandwidth differential between MQTT and HTTP across those events is substantial. 
+
+Kassim et al. (2022) validated the full-stack deployment of an MQTT-based transit IoT architecture in a system presented at the 2022 IEEE International Conference on Power Engineering and Applications. Their bus tracking system integrated GPS and RFID technologies, transmitted vehicle positional data and passenger monitoring information to the Blynk IoT cloud platform via MQTT, and delivered this data to a commuter-facing mobile application through persistent listeners. The system extended beyond basic location display to include automatic alerts when vehicles deviated from authorized route paths, demonstrating that an MQTT-Firebase listener architecture supports not only continuous display updates but also event-driven notification logic. This dual function, continuous telemetry and event-triggered alerts, mirrors FlowJeep's communication design, in which the SIM7600 4G LTE module transmits MQTT payloads to Firebase for real-time listener consumption by the Flutter app while also supporting the Blynk driver dashboard as a parallel telemetry channel.
+
+IoT Platform Selection and Blynk Integration
+
+Blynk IoT serves as the driver and operator dashboard platform in FlowJeep, receiving a lightweight telemetry stream from the ESP32-S3 that includes current passenger count, GPS lock status, LTE signal strength, and system health indicators. This parallel channel to the Firebase-Flutter pipeline reflects a design separation between the operator-facing and commuter-facing information surfaces: the Blynk dashboard is a real-time operational monitoring tool for the driver and dispatch operators, providing system health visibility that does not need to be surfaced to commuters through the Flutter app. 
+
+Kassim et al. (2022) demonstrated Blynk's suitability for the operator monitoring function in their bus tracking deployment, noting that Blynk's pre-built widget library allows custom dashboard configuration without frontend development overhead, an advantage for IoT transit deployments where rapid dashboard iteration during Agile development sprints is preferable to building a custom operator interface from scratch. The combination of Firebase for commuter-facing real-time data and Blynk for operator telemetry represents a standard two-channel architecture in transit IoT deployments, where the data sensitivity and display requirements of operator dashboards differ from those of the public-facing commuter application. 
+
+Philippine IoT Tracking Deployments
+
+Among Philippine IoT transit deployments, Ignacio et al. (2024) recorded an overall mean acceptability rating of 4.20 out of 5.00, with a functionality rating of 4.53, establishing an acceptability baseline for comparable GPS-and-infrared deployments on informal Philippine routes against which FlowJeep's user acceptance evaluation can be benchmarked.
+
+The PaRA (Passenger Real-time Alert) Device study (2023) contributed field-validated performance data from a jeepney GPS deployment in Bulacan Province. Unlike conceptual or simulation-based studies, PaRA evaluated operational metrics specific to resource-constrained IoT deployments: battery power consumption per operating day, web application loading time per session, cellular data consumption per transmission cycle, and device cold start duration. These pragmatic metrics are directly relevant to FlowJeep's vehicle unit design: a system that depletes its power supply before the end of a standard operating day, or that consumes cellular data at a rate that exceeds operator-affordable data plan limits, is not deployable regardless of its tracking accuracy. PaRA's evaluation framework provides a template for assessing the operational viability of FlowJeep's on-board unit under Philippine jeepney operating conditions.
+
+PAYSADA (2025), developed at Pangasinan State University, introduced an architectural design integrating RFID-based contactless fare collection with GPS tracking for jeepneys. The study confirmed two findings of direct relevance to FlowJeep's route visualization module. First, GPS-derived vehicle position data from a NEO-6M-class module is accurate and consistent enough for real-time location display on a digital map interface, establishing the adequacy of the positioning hardware. Second, GPS tracking architectures are extensible: once vehicle location data flows into a centralized platform, it serves as the foundation layer onto which additional data streams, passenger counting, load prediction, demand mapping, can be added without architectural redesign. FlowJeep realizes this layered extension in full, with real-time location tracking as the base layer and ETA computation, occupancy monitoring, and demand visualization built on top of the same positional data stream.
+
+Route Visualization and Map-Based Display
+
+Mat Tahir et al. (2025) developed a real-time tracking system where live vehicle positions were overlaid on a web-based map interface using the Google Maps API. The study reported that the map-based display reduced commuter queries to dispatchers, because positional information that had previously required a phone call or verbal inquiry was made self-evident by the vehicle marker on the map. Transit authorities using the same interface gained the capacity to monitor fleet distribution and identify service gaps in real time, functions that had not been operationally possible before the visualization layer existed. Mat Tahir et al.'s finding that route visualization serves a dual function, informing commuters and supporting operator fleet management, reinforces the design rationale for FlowJeep's Flutter map overlay: the polyline route visualization and moving vehicle markers are simultaneously a commuter information service and a data surface for MAVANODA dispatch operators.
+
+Costa et al. (2023) confirmed through large-scale analysis of smartphone GPS and automatic vehicle location data that GPS-derived positional streams carry sufficient geographic fidelity to accurately represent route paths, identify origin-destination pairs, and compute travel time variability. Their use of real-time GPS data fused with historical segment information mirrors FlowJeep's ETA computation approach, in which current vehicle position is combined with historical segment travel times to produce a forward arrival estimate at the nearest jeepney-accessible stopping point derived through route-constrained geospatial snapping. Costa et al.'s empirical confirmation that this data fusion approach produces high spatial precision in urban environments directly supports the adequacy of FlowJeep's ETA methodology and the accuracy expectations set for its field evaluation.
+
+ETA Accuracy at Route-Constrained Snapped Stopping Points Along the Malinta–Novaliches Corridor
+
+Jeong et al. (2024) evaluated the BAT-Transformer model, an attention-based sequence model applied to bus travel time prediction, on real bus routes and compared its accuracy against conventional LSTM baselines. The Transformer model achieved lower RMSE and MAPE values, demonstrating that attention mechanisms capture temporal dependency patterns in stop-to-stop travel times more effectively than recurrent architectures for routes with complex multi-segment variance profiles. Jeong et al.'s most methodologically relevant finding for FlowJeep is their evaluation unit: the study assessed prediction accuracy at the individual stop level rather than at the route level, because prediction errors compound as a vehicle progresses through multiple stops. A model that overestimates travel time on an early segment produces an ETA error at every subsequent stop on the route, and the magnitude of that error grows with each additional segment. This stop-level evaluation framework directly shapes FlowJeep's ETA accuracy testing methodology: field evaluation records ground-truth vehicle arrival times at each snapped stopping point along the Malinta–Novaliches corridor, with each snapped point corresponding to the route-accessible roadside location nearest to a commuter's selected destination, allowing per-point ETA deviation to be computed and compared against a threshold rather than aggregating error across the full route.
+
+FlowJeep's ETA computation incorporates a route-constrained geospatial snapping step before any travel time calculation begins. When a commuter selects a destination in the Flutter application, the system computes the perpendicular projection of that pin onto each segment of the Malinta–Novaliches route polyline and identifies the nearest jeepney-accessible roadside point. Destination snapping mirrors the accessibility matching logic used by commercial ride-hailing platforms — Grab, JoyRide, Angkas, and MOVE IT each resolve a user's map pin to the nearest vehicle-accessible pickup or drop-off coordinate before computing travel time — and is operationally necessary for jeepney routes because jeepneys cannot stop at arbitrary GPS pins that may fall inside buildings, subdivisions, alleys, or road segments without roadside access. Once the snapped stopping point is established, ETA combines three inputs: the vehicle's real-time GPS speed and position from the NEO-6M module, historical segment travel times accumulated during prior operating sessions on the corridor, and remaining route distance from the vehicle's current GPS fix to the snapped point. The Flutter interface displays a label informing the commuter of the snapping adjustment: "Nearest stop point selected (Xm from chosen location)." The weighted combination of live speed data with historical segment baselines addresses the core limitation of speed-only ETA models, which overestimate arrival time at stops following high-traffic segments by assuming that current congestion will persist through the remaining route. Historical segment data provides a correction anchored to the typical speed profile of each corridor section at the current time of day, while live GPS speed provides the real-time deviation from that baseline. This methodology is consistent with the approach validated by Costa et al. (2023), whose GPS-AVL fusion analysis confirmed that combining real-time positional data with historical segment statistics produces high-precision travel time estimates in urban transit contexts.
+
+Mobile-Based Commuter Waiting Location Detection and Real-Time Driver Notification
+
+The use of passenger mobile devices as active data sources in public transit systems is grounded in mobile crowdsensing theory, which treats the smartphones carried by commuters as distributed sensors capable of contributing real-time data to transit information platforms at negligible infrastructure cost. Farkas et al. (2022) developed TrafficInfo, a crowdsensing-based public transport information service deployed as an Android application, in which passengers contributed transit data through their mobile devices without requiring dedicated onboard tracking hardware at every stop. The study demonstrated that a mobile crowdsensing architecture built on the Extensible Messaging and Presence Protocol could collect and relay real-time transit information across a city at a fraction of the cost of deploying fixed sensing infrastructure. Haig, Hayati, and Tomasic (2022) extended the crowdsensing model further, using smartphone accelerometer data from onboard riders to detect bus crowding levels in real time, demonstrating that passenger-held devices could serve as indirect sensors of vehicle conditions rather than merely as information display terminals. Both studies establish the theoretical foundation for FlowJeep's "I'm Waiting" feature: passengers function as active data contributors to the system, submitting their GPS coordinates through the Flutter application to the Firebase backend, where the data is immediately surfaced to the driver's map interface. The direction of data flow inverts the typical crowdsensing model — rather than passengers contributing data about the vehicle's state, they contribute data about their own waiting location — making the commuter the source of the transit event signal rather than an observer of it. The specific problem that commuter location signaling addresses in informal transit systems is the pass-up, where a driver either fails to notice waiting passengers at an unmarked stop or bypasses a boarding zone because demand at that location is not visible from the vehicle. LookingBus, an Intelligent Transportation System deployed across transit agencies in North America and Europe, addresses this problem by sending a real-time notification to the bus operator when a rider activates a stop request through the mobile application, informing the driver that a passenger intends to board at the next stop (LookingBus, 2024). The system operates without any physical button or fixed infrastructure at the stop itself, relying entirely on the rider's smartphone to generate and transmit the boarding intent signal. LookingBus reports that pass-ups account for over 25 percent of rider complaints across deployed agencies, framing the missed pickup not as an occasional service failure but as a structural deficiency of routes operating without commuter-to-driver signaling. Melo et al. (2024), whose work on demand-responsive transit is reviewed elsewhere in this chapter, separately demonstrated that mobile GPS data submitted by waiting passengers identifies boarding demand at locations not served by any existing fixed stop, enabling route adjustments that reduced average wait times in their deployed system. Together these two studies establish that commuter-submitted location data serves a dual function: it informs the individual driver of a waiting passenger's position, and it accumulates over time into spatial demand evidence usable for route planning. The relay pipeline that transmits a commuter's submitted GPS coordinate from the Flutter application to the driver's map interface depends on the latency and reliability of the Firebase Realtime Database as the intermediate cloud layer. Hasib et al. (2026) used an ESP32 microcontroller with Firebase Realtime Database as the cloud relay backend reported a data transmission success rate of 99.2 percent and a real-time control response latency below 1.5 seconds under standard operating conditions. These figures establish a performance benchmark for Firebase-mediated event relay in IoT deployments directly comparable to FlowJeep's use case, where the ESP32-S3 on the vehicle and the Flutter application on the commuter's device both interact with the same Firebase instance. Kassim et al. (2022), whose MQTT-Firebase bus tracking deployment is reviewed in the communication architecture section of this chapter, further validated that Firebase's persistent listener architecture supports both continuous telemetry updates and event-triggered display changes within the same pipeline. Mat Tahir et al. (2025) demonstrated that Firebase-backed GPS location data renders as near-instantaneous map marker updates on mobile interfaces, with display latency sufficiently low to support real-time commuter-facing information without requiring a custom server. These three studies confirm that the Firebase relay architecture in FlowJeep is capable of transmitting a commuter's "I'm Waiting" coordinate to the driver's map interface within the sub-two-second window that constitutes an operationally real-time update for a vehicle traveling at jeepney corridor speeds. The accuracy of the map marker that appears on the driver's interface depends on the positional accuracy of the GPS coordinate the commuter's smartphone submits at the moment of activation. Tomaštík et al. (2022) conducted a systematic evaluation of smartphone GPS horizontal accuracy in an urban environment and reported typical positional errors of 7 to 13 meters for consumer-grade smartphone receivers under high-multipath conditions, where satellite signals reflect off building facades before reaching the device antenna. The study identified dense built environments as the primary driver of accuracy degradation, consistent with the urban corridor conditions along the Malinta–Novaliches route. Costa et al. (2023), whose GPS-AVL fusion analysis appears in the vehicle tracking section of this chapter, separately confirmed that GPS positional streams from mobile devices carry sufficient geographic fidelity to accurately represent route paths and identify origin-destination points at the corridor level. For FlowJeep's application, a positional error of 7 to 13 meters reliably identifies the commuter's boarding zone along the corridor, giving the driver actionable spatial information, though it does not guarantee point-level precision to a specific roadside position. This accuracy range is consistent with the marker positional accuracy metric defined in the study's Statistical Treatment, which evaluates submitted commuter coordinates using the same Haversine distance formula applied to vehicle GPS accuracy under Hypothesis 2. None of the Philippine jeepney systems reviewed in this chapter implemented commuter-to-driver location signaling. PaRA (Gonzaga et al., 2023) transmitted vehicle location data from the jeepney to waiting commuters — the reverse direction. Ragunton et al. (2024) built a commuter-facing tracking interface but included no mechanism for passengers to submit their own location or boarding intent to the driver. Ignacio et al. (2024) deployed GPS and infrared hardware on a Philippine public utility vehicle with no commuter-side data submission component. The absence of commuter location signaling across all three Philippine antecedent systems reflects a broader pattern in informal paratransit research, which has concentrated on delivering information to commuters rather than enabling commuters to deliver information to drivers. Robles et al. (2024) documented that Metro Manila commuters relied solely on visual flagging to signal boarding intent — a mechanism invisible to drivers more than a few meters away and ineffective on routes where vehicles approach without slowing. FlowJeep's "I'm Waiting" feature addresses this gap as the first documented implementation of real-time commuter waiting location relay on a Philippine jeepney route, closing the signaling direction that prior local systems left entirely open.
+
+Route-Constrained Destination Resolution and ETA Computation for Jeepney Operations
+
+Before a travel time estimate can be computed, a user-submitted destination coordinate must be resolved to a point a jeepney can physically reach. Route-constrained geospatial snapping performs this resolution by projecting the commuter's selected pin to the nearest accessible point along the operational route polyline, replacing the arbitrary coordinate with a roadside stopping location before any distance or time calculation begins. Melo et al. (2024), whose work on demand-responsive transit is reviewed in the mobile-based commuter detection section of this chapter, implemented precisely this mechanism: their system resolved mobile-submitted passenger GPS coordinates to the nearest vehicle-accessible pickup point along a route before computing travel time, because demand-responsive vehicles, like jeepneys, cannot stop at coordinates that fall inside buildings, subdivisions, alleys, or inaccessible road segments. Costa et al. (2023), whose GPS-AVL fusion analysis confirms that GPS positional streams carry sufficient fidelity to accurately represent route paths and identify specific locations along a corridor, establish the underlying geometric basis: once a high-fidelity route polyline is available, the perpendicular projection of an arbitrary coordinate onto that polyline is a well-defined operation that produces a unique nearest roadside point. Together, these two studies validate the two-step logic FlowJeep applies: use the route polyline as the projection surface (Costa et al., 2023) and resolve passenger-submitted coordinates to the nearest vehicle-accessible stopping point on that surface (Melo et al., 2024). The Flutter application communicates the adjustment to the commuter through a label — "Nearest stop point selected (Xm from chosen location)" — and ETA will be computed to the snapped coordinate using the inputs described below.
+
+ 
+
+Synthesis of the Reviewed Literature and Studies
+
+The reviewed literature collectively establishes the following foundations for the proposed study:
+
+The problem FlowJeep addresses is structural, not incidental. Zulueta et al. (2024) and Tiglao, Veyra, and Tolentino (2022) document overcrowding and scheduling unpredictability as systemic conditions rooted in the absence of real-time monitoring infrastructure, not in individual operator behavior. Torrepadula et al. (2024) reinforce this framing through a decade-wide review of transit demand research, finding that capacity-demand gaps concentrate where informal paratransit systems operate without digital monitoring tools. Mayo and Taboada (2022) establish the demand-side consequence: Filipino commuters rank travel time above comfort, safety, and cost as their primary service priority, which means any reduction in waiting time uncertainty carries greater value than improvements to other service dimensions. Together, these studies identify waiting time and load uncertainty as the two highest-priority targets for technological intervention in Philippine paratransit, and position Metro Manila's jeepney network as the setting where that intervention is most needed.
+
+The information gap commuters face operates on two distinct layers, and both require resolution for a real-time information system to function. Robles et al. (2024) documented the behavioral layer: commuters have no reliable mechanism for determining vehicle occupancy or estimating arrival time before a vehicle appears and instead depend on visual inspection and informal exchange with other waiting passengers. The MIT Atlas of Popular Transport documented the infrastructure layer: a substantial portion of active Metro Manila jeepney routes existed outside any official digital record until research-driven GPS mapping created that inventory. Ragunton et al. (2024), through the original JeePS platform, and Decena et al. (2026), through JeePS 2.0, demonstrated that commuter-facing GPS-based jeepney information systems are technically feasible within the Philippine context. While these systems progressively improved route visibility and arrival estimation, both remained limited to descriptive real-time tracking without automated occupancy verification, predictive load forecasting, machine learning-based ETA computation, or real-time commuter waiting location mapping. Their progression establishes the developmental baseline from which FlowJeep advances toward predictive transit intelligence.
+
+The baseline for vehicle monitoring among Philippine paratransit operators is verbal self-reporting by drivers, with no digital record, no structured logging, and no real-time visibility. Ignacio et al. (2024) documented this condition directly on a working Philippine route and demonstrated that even a low-cost Arduino-based IoT intervention produces data quality that manual reporting cannot approach. Micko et al. (2023) specified through a comprehensive technology review that effective fleet monitoring requires paired architectures combining location tracking with occupancy counting, because neither function alone supports dispatch decision-making. These two studies together establish that the cost threshold for meaningful improvement over the verbal-reporting baseline is low and that the architectural requirement for meeting it is clearly defined. FlowJeep's on-board unit, pairing the NEO-6M GPS module with E18-D80NK infrared sensors on a unified Firebase transmission payload, is the direct hardware realization of the architecture the literature identifies as both necessary and sufficient for the Philippine paratransit monitoring context.
+
+The sensor literature identifies simultaneous multi-passenger boarding events as the primary failure mode for infrared-only counting systems and specifies a hybrid counting architecture as the validated solution. Radovan et al. (2024) documented IR accuracy degradation under high-density boarding conditions and proposed multi-modal sensor combinations as the remedy. Jurak et al. (2023) identified inter-sensor spacing as a critical placement variable, finding that insufficient separation produces systematic directional counting errors. Velastin et al. (2022) quantified, through deployed camera monitoring on metropolitan trains, that peak-hour occupancy violations reach 30 to 45 percent above designed vehicle capacity, confirming that unaided occupancy management fails at scale. Reading these three studies together produces a specific architecture: sequential dual-sensor infrared for direction-resolved counting under normal conditions, supplemented by triggered camera-based verification using YOLOv8n and ByteTrack for simultaneous multi-passenger events. FlowJeep's E18-D80NK sequential placement and triggered Arducam OV2640 verification layer implement this architecture for the single-doorway geometry of Philippine jeepneys. Taken together, Radovan et al. (2024), Jurak et al. (2023), and Velastin et al. (2022) converge on a specific hybrid architecture — sequential infrared for direction-resolved counting under normal conditions, camera-based override for simultaneous multi-passenger events — that no prior Philippine jeepney deployment has implemented, and that FlowJeep realizes for the first time in the single-doorway geometry of a traditional jeepney.
+
+The machine learning literature establishes Random Forest as the replicated top-performing model for transit demand prediction across independent evaluations. AlKhereibi et al. (2023) found that ensemble tree-based models outperform regression alternatives when temporal and environmental features are combined, with the performance advantage largest at stops with high ridership variance between peak and off-peak periods. Rashvand et al. (2025) confirmed Random Forest Regression as the strongest performer across five competing models on a one-year dataset, reporting R² = 0.739, and established that both meteorological and temporal variables are non-optional features whose removal measurably degrades prediction accuracy. Velastin et al. (2022) independently confirmed that models trained on historical data alone are outperformed by those incorporating real-time contextual inputs, and identified training data quality as the primary accuracy constraint in transit applications. For a Manila deployment, Rashvand et al.'s weather-validation finding carries weight beyond what international transit studies document directly: the June-to-November wet season produces rainfall events that curtail pedestrian mobility and drive ridership surges on covered paratransit routes. A prediction model excluding weather data would underpredict demand during the periods when load information matters most to commuters. These findings collectively justify FlowJeep's feature set, including the integration of OpenWeatherMap API inputs as non-optional inference features, and its selection of Random Forest as the production model.
+
+The communication architecture literature documents convergence rather than competition among viable options. Venkatapathi et al. (2024) confirmed through protocol benchmarking that MQTT reduces bandwidth consumption and server load relative to HTTP under the high-frequency, short-payload transmission demands of real-time transit monitoring. Kassim et al. (2022) validated a full MQTT-cloud-mobile deployment on a working bus tracking system, confirming that persistent listener consumption of cloud-written data supports both continuous display updates and event-triggered alert logic within the same architecture. None of these validated deployments integrates passenger counting, load prediction, and demand mapping into the same communication pipeline alongside GPS tracking. FlowJeep combines all three functions within the MQTT-Firebase architecture that this literature validates at the protocol, infrastructure, and visualization layers.
+
+Melo et al. (2024) demonstrated that real-time display of commuter waiting locations on a map interface enabled operators to identify demand concentrations and reduce average passenger wait times. Their finding that GPS-derived spatial displays are more interpretable for non-technical transport planning stakeholders than raw coordinate data identifies a concrete user population for the mapping layer in FlowJeep: LTFRB officers and local government planners who need spatial evidence for stop placement and dispatch decisions. Jeong et al. (2024) contribute the ETA evaluation methodology: their stop-level accuracy framework for bus arrival prediction, in which prediction errors are assessed independently at each point rather than aggregated across the full route, directly shapes FlowJeep's field evaluation protocol, which records ground-truth arrival times at each route-constrained snapped stopping point along the Malinta–Novaliches corridor. Mat Tahir et al. (2025) further established that map-based vehicle position overlays serve dual functions simultaneously — reducing commuter queries to dispatchers while enabling operators to identify fleet distribution gaps — which directly shapes the design rationale for FlowJeep's Flutter map layer.
+
+The evaluation framework literature establishes measurement validity for both the technical and adoption dimensions of the study. ISO/IEC 25010:2023 maps abstract software quality characteristics to concrete, measurable system properties: sensor fusion accuracy against field-observer ground truth for Functional Suitability; YOLOv8n inference latency and GPS transmission delay for Performance Efficiency; MQTT reconnection success rate for Reliability; data-in-transit encryption and Data Privacy Act compliance for Security; and mapping marker display success rate, marker positional accuracy, and display latency for the commuter demand marker evaluation. Davis's Technology Acceptance Model provides theoretically grounded measurement of commuter adoption intent through Perceived Usefulness and Perceived Ease of Use, the two constructs that predict behavioral intention to use a technology system among users with no prior experience of the application type.
+
+The commuter waiting location feature closes the signaling direction that the entire reviewed body of Philippine paratransit literature left open: while Robles et al. (2024) documented that commuters rely on visual flagging invisible beyond a few meters, and while JeePS, JeePS 2.0, PaRA, and PAYSADA all built outbound information flows from vehicle to commuter, none reversed that direction to let waiting passengers signal their location to approaching drivers.
+
+Across all thematic domains, the reviewed literature validates the technical feasibility of the individual components integrated in FlowJeep while revealing the architectural limitations of prior Philippine implementations. Among local antecedents, the original JeePS platform (Ragunton et al., 2024) and its subsequent extension, JeePS 2.0 (Decena et al., 2026), represent the closest comparable Philippine systems, establishing that real-time GPS-based jeepney tracking, commuter-facing route visibility, and approximate arrival estimation are operationally feasible within informal paratransit environments. Although JeePS 2.0 was published in early 2026, and FlowJeep's development proceeded concurrently; the two systems are independent implementations addressing the same gap from different architectural approaches. These studies collectively validated the practical deployment of digital jeepney monitoring systems but remained confined to descriptive monitoring architectures without automated passenger counting, machine learning-based load prediction, commuter demand marker layer, commuter location signaling, or predictive decision-support functionality. Ignacio et al. (2024), PaRA (2023), and PAYSADA (2025) further confirmed hardware and communication feasibility in local contexts but similarly omitted predictive analytics and integrated commuter intelligence layers. Collectively, the literature demonstrates that Philippine studies have validated partial implementations of digital jeepney monitoring, yet no documented local system integrates sensor-verified passenger counting, Random Forest-based load prediction, GPS route tracking, commuter demand mapping, route-constrained geospatial destination snapping, and predictive ETA computation within a unified deployed platform. FlowJeep addresses this unresolved integration gap by extending the descriptive monitoring capabilities of JeePS and JeePS 2.0 into a predictive, data-driven commuter decision-support system evaluated through ISO/IEC 25010 and the Technology Acceptance Model.
+
+Chapter 3
+
+METHODOLOGY
+
+This chapter outlines the research design, process flow chart, description of research instruments used, material requirements, project flow, and statistical treatment of data to be used. 
+
+Research Design
+
+This study will adopt an applied and developmental research design. It is applied in that it addresses a concrete operational problem — the complete absence of real-time commuter information on Philippine jeepney routes — and will produce a system intended for direct deployment within that setting. It is developmental in that the primary output will be a working technological prototype, FlowJeep, which will be designed, built, and evaluated against defined performance criteria rather than studied as a pre-existing phenomenon. This design classification is appropriate for engineering systems research wherein the research objective is the construction and empirical validation of a functional artifact under real-world conditions.
+
+The study will employ a concurrent mixed methods approach, integrating quantitative and qualitative strands to address different RQs within the same field evaluation period. The quantitative strand will govern all system performance measurement and user acceptance evaluation. GPS positional accuracy, passenger counting accuracy, ETA estimation accuracy, data transmission latency, and commuter demand marker spatial accuracy will each be expressed as numeric error metrics computed against verified ground-truth measurements recorded by field observers aboard instrumented vehicles along the Malinta–Novaliches corridor. User acceptance will be evaluated quantitatively through commuter ratings on Perceived Usefulness (PU) and Perceived Ease of Use (PEOU), following the Technology Acceptance Model framework. The qualitative strand will address the baseline transport conditions investigated in RQ 1. Structured field observations at terminals and mid-route stops will document commuter waiting behavior, vehicle loading patterns, and existing operator monitoring practices within their natural operating context, producing descriptive, condition-grounded findings that numeric performance metrics alone cannot capture.
+
+The research will proceed in two sequentially integrated stages. The first will be system development, conducted under the Agile model. Development will be organized into iterative sprints, each producing a testable increment of the integrated system. Early sprints will establish the core GPS tracking and data transmission pipeline between the ESP32-S3 microcontroller, the u-blox NEO-6M GPS module, and Firebase Realtime Database via the SIM7600 4G LTE module. Subsequent sprints will layer in the bidirectional infrared passenger counting module, the YOLOv8n and ByteTrack computer vision verification pipeline, the Random Forest regression backend, the ETA computation algorithm with route-constrained geospatial snapping and the commuter demand mapping feature. Each sprint will conclude with integration testing and a functional review against the requirements defined in RQ 2. This iterative structure accommodates the hardware-software co-design nature of the platform, where embedded sensor behavior under live Metro Manila traffic conditions may require physical adjustment between development cycles before design decisions are locked (Pargaonkar, 2023).
+
+Findings from the qualitative observation strand will directly feed into sprint requirements. Observer-documented vehicle arrival intervals, peak-hour boarding density, and driver communication practices collected during field observation sessions will inform the threshold values and feature configurations applied in subsequent development cycles. This sequential integration — qualitative findings informing development inputs, and quantitative metrics from field trials determining system effectiveness — reflects the convergent mixed methods structure appropriate for applied engineering research.
+
+The second stage will be system evaluation. The evaluation will apply five quality characteristics from the ISO/IEC 25010:2023 Software Product Quality Model — Functional Suitability, Performance Efficiency, Usability, Reliability, and Security — as the measurement framework for RQs 3 and 4. Each quality characteristic will map to specific, measurable system outputs: sensor fusion passenger counts against field-observer ground truth for Functional Suitability; YOLOv8n inference latency, GPS transmission delay, and Random Forest response time for Performance Efficiency; MQTT reconnection rate and session uptime for Reliability; data-in-transit encryption and Data Privacy Act compliance verification for Security; and TAM-based Perceived Usefulness and Perceived Ease of Use scores for Usability. RQ 1 findings, derived from the qualitative observation strand, will establish the pre-deployment baseline against which the system's operational impact will be interpreted.
+
+ 
+
+ Flowchart of Research Design/Process Flowchart
+
+Figure 2. Process Flowchart of the System
+
+The research will proceed through eight sequential phases that integrate field-grounded problem documentation, iterative Agile development, field deployment, and concurrent mixed-methods evaluation. Phases 1 through 4 will constitute the preparatory and development foundation. The Agile sprint cycle embedded within Phase 4 will organize the system built into six discrete, testable increments. Phases 5 through 8 will govern integration, field deployment, evaluation, and statistical analysis. Two decision gates — one closing the sprint cycle and one closing system evaluation — will make advancement to each subsequent phase conditional on meeting pre-specified acceptance criteria rather than on schedule completion alone.
+
+Phase 1: Field Observation. The research will begin with structured field observation on the Malinta–Novaliches corridor, using a researcher-administered checklist to document vehicle arrival intervals, peak-hour boarding density, overloading frequency, and commuter waiting behavior at boarding points. The observation will record the two conditions that Research Question 1 will quantify: the average waiting time and frequency of overloaded vehicles addressed in RQ 1.1, and the complete absence of any real-time vehicle information available to commuters at loading zones addressed in RQ 1.2. Observation data will also capture driver communication practices and fleet dispatch behavior, which will establish the operational baseline against which FlowJeep's commuter-facing outputs will be designed to intervene. Findings from this phase will feed directly into the functional requirement specification drafted in Phase 3.
+
+Phase 2: Literature Review. Phase 2 will survey published work across seven thematic domains: Metro Manila transit conditions and commuter information access, GPS and IoT deployment in Philippine public transport, infrared and camera-based automatic passenger counting, machine learning models for transit demand prediction, MQTT-based IoT communication, cloud database architectures for real-time transit systems, and commuter demand visualization methods. The review's primary function will be identifying the specific architectural gap that justifies FlowJeep: no prior Philippine jeepney system combines sensor-fused passenger counting, machine learning load prediction, and mobile-submitted commuter demand mapping within a single integrated platform. The identified gaps will anchor the functional specification in Phase 3 and will justify each hardware and software component selected for the study.
+
+Phase 3: Requirement Analysis. Requirement analysis will translate field observation findings and literature-identified gaps into a formal system specification. Functional requirements will correspond to each of the six operational outputs in the study's scope: GPS-based vehicle tracking, bidirectional IR passenger counting, camera-based vision count verification, Random Forest load prediction, dynamic ETA computation via route-constrained geospatial snapping to the nearest jeepney-accessible stopping point, and commuter demand marker display. Non-functional requirements will adopt the five ISO/IEC 25010:2023 quality characteristics evaluated in Research Question 3. Hardware and software component selection will be finalized here based on three criteria: interface compatibility with the ESP32-S3's native peripherals, availability and cost-effectiveness for Philippine urban deployment, and documented performance in the transit IoT literature. The sprint backlog for Phase 4 will be formulated in this phase, sequencing development from the lowest-level communication pipeline outward to the commuter-facing application.
+
+Phase 4: Software-Hardware Assembly and Agile Sprint Development. Phase 4 will initiate physical assembly of the on-board vehicle unit — integrating the ESP32-S3, NEO-6M GPS module, E18-D80NK infrared sensor pair, SIM7600 4G LTE module, and Arducam OV2640 camera into the weatherproofed enclosure — and will configure the Firebase Realtime Database schema before development sprints begin.
+
+Development will proceed through six sequential sprints. Sprint 1 will establish the GPS cloud pipeline, validating end-to-end data transmission from the NEO-6M through the ESP32-S3 and SIM7600 to Firebase via MQTT. Sprint 2 will implement IR sensor direction logic on the ESP32-S3 to classify each doorway crossing as a boarding or alighting event. Sprint 3 will integrate the Arducam OV2640 with the YOLOv8n and ByteTrack vision pipeline on the Flask backend and will deploy the IR-vision fusion rule that uses camera-verified crossing counts to confirm or override sensor counts. Sprint 4 will train the Random Forest regression model on trip-log data accumulated during prior sprints and will deploy the serialized model as a REST inference endpoint. Sprint 5 will implement the ETA computation engine, incorporating route-constrained geospatial snapping to project commuter-selected destination pins to the nearest jeepney-accessible roadside point along the route polyline, then deriving arrival time estimates from the vehicle's current GPS speed and position combined with historical segment travel times to that snapped point. Sprint 6 will develop the Flutter commuter mobile application and the Blynk operator dashboard, integrating all prior sprint outputs into the commuter-facing interface and the driver monitoring display.
+
+The advancement from Phase 4 to Phase 5 requires all six sprints to clear their respective acceptance criteria. These criteria are stated below as measurable, pre-specified gates rather than qualitative completeness judgments, ensuring that the decision to advance is objective and reproducible. Sprint 1 (GPS cloud pipeline): GPS payload transmission success rate ≥ 95% over a 30-minute continuous test under 4G LTE; mean Firebase write latency ≤ 3 seconds per payload. Sprint 2 (IR sensor direction logic): direction classification accuracy ≥ 90% across 200 bench-test single-passenger crossing events at the standard inter-sensor spacing. Sprint 3 (vision pipeline and IR-vision fusion): person detection accuracy ≥ 85% on a 50-frame doorway image test set; ByteTrack crossing-direction agreement with manual annotation ≥ 85% on the same set. Sprint 4 (Random Forest model): R² ≥ 0.50 on 5-fold cross-validation using trip-log data accumulated across Sprints 1–3. Sprint 5 (ETA computation engine): mean absolute deviation ≤ 90 seconds across 20 test-position activations during a controlled corridor run. Sprint 6 (Flutter application and Blynk dashboard): all six system outputs render correctly and update within 3 seconds of a Firebase write event during integration testing on a live network connection.
+
+Phase 5: Integration Testing. Phase 5 will test the complete assembled system, verifying that all six sprint components operate correctly in combination under conditions that individual sprint testing cannot replicate. Integration testing will cover the full data pipeline from sensor event at the vehicle unit to display update in the Flutter application, including the IR-vision fusion handshake, Firebase-to-Flutter synchronization latency under concurrent vehicle and commuter load, and the RF inference endpoint's response time under simultaneous live GPS and weather API inputs.
+
+Phase 6: Field Deployment. Phase 6 will install the integrated vehicle units on two MAVANODA prototype traditional jeepneys and will activate the system under live operating conditions on the Malinta–Novaliches corridor. Deployment will precede the formal evaluation window to allow corridor-specific ridership data to accumulate for Random Forest retraining before evaluation runs begin.
+
+Phase 7: System Evaluation. Phase 7 will implement the concurrent mixed-methods evaluation across ten designated field evaluation days, distributing runs across morning peak hours (6:00–9:00 AM), afternoon off-peak periods (12:00–2:00 PM), and evening peak hours (5:00–8:00 PM) on both weekdays and weekends.
+
+The evaluation activities on the right branch of the flowchart will map each measurement procedure directly to its Research Question. For RQ 4.1, researchers will log the system-reported GPS coordinate at five fixed reference points along the corridor and will compute the Haversine distance to the field-verified ground-truth coordinate, recording mean positional error in meters. For RQ 4.2, a dedicated field observer aboard each instrumented vehicle will tally each boarding and alighting event using a manual hand counter, producing the ground-truth count against fused IR-vision system counts compared. For RQ 4.3, the Random Forest model's predicted passenger load per trip segment will be logged against the field-observer-verified count, and MAE, RMSE, and R² will be computed. For RQ 4.4, research team members will activate the ETA function from twenty pre-selected corridor positions using test devices; for each activation, the application will snap the selected pin to the nearest route-accessible stopping point and will display the computed ETA. The field observer aboard the instrumented vehicle will record the actual arrival time at each snapped stopping point, and the deviation between system-computed ETA and observed arrival time will be logged. For RQ 4.5, the same team members will activate the "I'm Waiting" feature at the same twenty positions to evaluate marker display success rate, positional accuracy, and latency. For RQ 3, the user acceptance survey questionnaire will be administered to eligible daily commuters at the Malinta and Novaliches terminals, collecting five-point Likert ratings across the five ISO/IEC 25010 quality characteristics and the TAM Perceived Usefulness and Perceived Ease of Use subscales; mean and standard deviation will be computed per subscale for descriptive reporting and as inputs to the inferential tests in Phase 8.
+
+A second decision gate will close Phase 7. Where evaluation identifies a system behavior that violates defined acceptance thresholds — for example, GPS positional error exceeding 10 meters at more than 20 percent of reference points, or counting accuracy falling below 85 percent under single-passenger crossing conditions — the flowchart will return development to the relevant sprint for hardware or software correction before re-evaluation proceeds.
+
+Phase 8: Statistical Analysis. Phase 8 will apply all pre-specified statistical procedures to the full dataset collected during Phase 7. The one-sample t-test will evaluate whether mean ISO/IEC 25010 acceptability ratings per quality characteristic and TAM subscale mean scores each exceed the scale "Good” of 3.40, addressing Hypotheses 1 and 4 respectively. The paired t-test and Wilcoxon signed-rank test will evaluate the GPS positional error distribution and ETA deviation distribution against zero, addressing Hypothesis 2 and 3. One-way repeated measures ANOVA and the Friedman test will compare IR-only counts, fused IR-vision counts, and field-observer ground-truth counts across the three within-subject conditions, addressing Hypothesis 4. Pearson r and R² will measure the correspondence between Random Forest predicted and observed passenger loads, benchmarked against Rashvand et al. (2025). MAE and RMSE will summarize the average and weighted prediction error magnitudes across passenger load prediction and ETA estimation. All inferential tests will be conducted at a significance level of α = 0.05. Results from this phase will constitute the empirical basis for the study's conclusions regarding each Research Question and the acceptance or rejection of each null hypothesis.
+
+Description of the Research Instrument Used
+
+The research will use a structured questionnaire created by the researcher as the main data gathering tool, which is intended to collect quantitative performance data from field testing of FlowJeep and user acceptance data from commuter respondents. 
+
+Field Performance Evaluation Checklist
+
+The field performance evaluation checklist will be used exclusively by the research team during hardware evaluation runs. It will not be administered to commuter respondents. The checklist will be organized into four evaluation dimensions corresponding to RQ 4.
+
+The first dimension records GPS positional accuracy data. At ten pre-selected fixed reference points distributed along the corridor, two researchers independently log the GPS coordinate reported by the FlowJeep system alongside the verified reference coordinate captured with a secondary GPS-enabled device at the same timestamp. Each paired record yields one Haversine distance observation in meters. These observations form the sample tested against the 13-meter ceiling under Hypothesis 2: the null hypothesis holds that the mean error equals or exceeds 13 meters, and is rejected when the one-sample t-test confirms the mean falls below that ceiling at α = 0.05.
+
+The second dimension will record passenger counting data. The dedicated field observer aboard each instrumented vehicle will tally each boarding and alighting event using a manual hand counter, timestamped against Philippine Standard Time. After each boarding or alighting event, the observer will record the running passenger count inside the vehicle and the corresponding count displayed by the FlowJeep mobile application. The IR-only count from ESP32-S3 logs, the fused IR-and-vision count from ByteTrack override records, and the observer's manual count together will constitute the three within-subject observations required for Hypothesis 4 analysis.
+
+The third dimension records ETA accuracy data. At each of the twenty pre-selected test positions, a research team member activates the Flutter destination selector; the application applies route-constrained geospatial snapping and displays the system-computed ETA to the resolved stopping point alongside a label indicating the snapping offset distance in meters. The field observer aboard the instrumented vehicle records the actual arrival time at that stopping point, measured to the nearest second. Each absolute deviation between system-computed ETA and observed arrival time forms one observation in seconds. These observations form the sample tested against the 90-second ceiling under Hypothesis 3: the null hypothesis holds that the mean absolute deviation equals or exceeds 90 seconds, and is rejected when the one-sample t-test confirms the mean falls below that ceiling at α = 0.05.
+
+The fourth dimension will record commuter demand marker performance. Research team members will activate the 'I'm Waiting' feature at 20 pre-selected positions along the corridor during each evaluation session using test devices, recording exact activation coordinates with a reference device. A separate researcher monitoring the operator-facing map interface in real time will log whether the corresponding marker appears correctly and the elapsed time from activation to marker display. These records will yield the marker display success rate and display latency metrics evaluated under RQ 4.5.
+
+Strucuted Field Observation
+
+The field observation instrument used in the qualitative strand will be a researcher-administered structured observation checklist developed specifically for this study. The checklist will contain three sections. The first will record vehicle arrival data: the time interval between successive jeepney arrivals at each observed stop, the passenger load level at arrival, and whether the vehicle accepted additional passengers or bypassed without stopping. The second will record commuter waiting behavior: the number of commuters present at each observation interval, estimated waiting duration derived from observed arrival and boarding times, and any visible commuter response to full or bypassing vehicles. The third will document existing operator monitoring practices by recording driver and dispatcher interactions, noting whether verbal reporting, mobile phone communication, or any digital tool was used during the observation window. Paired researchers will staff the Malinta terminal, Novaliches terminal, and two mid-route stops during each time window, with each observation session running ninety minutes per window per location. Data from the checklist will be reviewed by the research team at the close of each observation day to identify conditions requiring immediate adjustment in subsequent sprint requirements.
+
+Data Collection Procedure
+
+Data collection will proceed in two concurrent streams across the field evaluation period: hardware-generated performance data logged automatically by the on-board vehicle unit, and survey data collected manually by the research team from commuter respondents at terminal and mid-route stops.
+
+For the hardware stream, evaluation runs will be conducted on the Malinta–Novaliches corridor across ten designated evaluation days distributed over morning peak hours (6:00–9:00 AM), afternoon off-peak periods (12:00–2:00 PM), and evening peak hours (5:00–8:00 PM) on both weekdays and weekends within the academic year 2026–2027. The ten-day schedule will cover a minimum of three peak-hour sessions, three off-peak sessions, and four evening-peak sessions to ensure that the dataset captures the full range of commuter load conditions documented in the literature for Metro Manila corridors (Zulueta et al., 2024; Tiglao et al., 2022). Two instrumented MAVANODA jeepney units equipped with the full FlowJeep on-board unit as described in the Material Requirements section will be used throughout. During each run, the ESP32-S3 microcontroller will log GPS coordinates, IR-triggered passenger event records with direction flags, and JPEG doorway frames continuously to the Firebase Realtime Database via the SIM7600 4G LTE module.
+
+A dedicated field observer will ride each instrumented vehicle throughout every evaluation run. Using a standardized tally sheet, the observer will record each boarding and alighting event as it occurs, timestamp actual vehicle arrival at each of the point along the corridor using a reference clock synchronized to Philippine Standard Time, and compare the number of passengers inside the vehicle at each stop against the FlowJeep-reported count displayed on the mobile application. This field-observer record will constitute the ground-truth dataset for computing GPS positional accuracy, passenger counting accuracy, ETA deviation, and commuter marker positional accuracy as specified in the Statistical Treatment of Data section.
+
+For GPS positional accuracy, two researchers stationed at ten pre-selected fixed reference points along the corridor will independently record verified coordinates at predetermined timestamps using a secondary GPS-enabled device. The Haversine distance between the FlowJeep-reported vehicle coordinate and the corresponding reference coordinate at each timestamp will form one paired observation for Hypothesis 2. For commuter demand mapping evaluation, research team members will activate the "I'm Waiting" feature on test devices at 20 pre-selected positions along the corridor during each session, recording exact activation coordinates with the reference device. A separate researcher monitoring the operator-facing dashboard in real time will log the elapsed time from activation to marker appearance for each test event.
+
+For the survey stream, the user acceptance instrument will be administered at the Malinta terminal and the Novaliches terminal during the same evaluation sessions used for hardware data collection. Eligible commuters who complete a trip aboard an instrumented vehicle will be approached immediately upon alighting. A research team member will briefly explain the study's purpose, obtain informed consent consistent with RA 10173 requirements, and distribute the online questionnaire via a QR code or shared link. Respondents will complete the instrument independently to prevent interviewer bias. Completed forms will be collected before the respondent leaves the boarding zone. The team will target a minimum of 30 respondents per session across at least ten sessions to reach the required total of 240. All collected forms will be reviewed for completeness on the same day; questionnaires with more than two unanswered items will be set aside and replaced in subsequent sessions.
+
+At the close of the field evaluation period, all data will be consolidated into a master dataset. Firebase logs will be exported in JSON format, converted to structured CSV files, and merged with ground-truth tally sheets using timestamp as the join key. Survey responses will be independently encoded by two research team members, with discrepancies resolved by cross-checking against original paper forms. The consolidated dataset will then undergo the statistical procedures described in the Statistical Treatment of Data section.
+
+User Acceptance Survey Questionnaire
+
+The user acceptance survey questionnaire will be the primary instrument for collecting commuter-reported evaluation data. It is organized into three parts.
+
+Part I will collect respondent profile information: age bracket, sex, frequency of jeepney use on the Malinta–Novaliches corridor, and length of time as a regular commuter on the route. This information will support subgroup description of the sample and confirm eligibility under the inclusion criteria. The internal consistency of the questionnaire will be assessed using Cronbach's alpha, with values of 0.70 or higher considered acceptable.
+
+Part II is the ISO/IEC 25010:2023 acceptability rating scale. It will contain items evaluating five quality characteristics — Functional Suitability, Usability, Reliability, Performance Efficiency, and Security — each decomposed into specific observable behaviors of the FlowJeep system. Each item will be rated on a five-point Likert scale anchored at 1 (Strongly Disagree) and 5 (Strongly Agree). Ratings will be interpreted using the following scale ranges: Excellent (4.21–5.00), Good (3.41–4.20), Fair (2.61–3.40), Poor (1.81–2.60), and Very Poor (1.00–1.80). The acceptability threshold for each quality characteristic will correspond to a mean rating of at least 3.41, the lower boundary of the “Good” range.
+
+Part III will contain the Technology Acceptance Model (TAM) subscales measuring Perceived Usefulness (PU) and Perceived Ease of Use (PEOU). Each subscale will consist of six items adapted from Davis's (1989) original TAM instrument and modified to reflect the specific features and user context of FlowJeep. PU items will evaluate whether commuters find the real-time vehicle tracking, passenger load status display, and ETA panel useful for reducing waiting time and improving boarding decisions on the Malinta–Novaliches corridor. PEOU items will evaluate whether the Flutter application's interface is operable without prior training or technical background. Each item will be rated on the same five-point Likert scale as Part II, with responses interpreted using the same scale ranges. The TAM subscale scores will provide the primary data for testing Hypothesis 5.
+
+Face and content validity of both instruments will be established through expert review prior to deployment. The checklist will be reviewed by two faculty members with backgrounds in IoT systems engineering and transportation research. The survey questionnaire will be reviewed by two additional faculty members with expertise in research instrumentation and educational measurement. Reviewer feedback will be used to clarify item wording, adjust technical language for a general commuter population, and confirm that each item maps unambiguously to the ISO/IEC 25010 sub-characteristic or TAM construct it is intended to measure. No pilot testing of the survey will be conducted on the full instrument prior to deployment, given the constraint that eligible respondents must have completed an actual trip on an instrumented FlowJeep vehicle; however, the adapted TAM items draw on a validated instrument with established construct validity in prior technology acceptance studies.
+
+The survey will be administered in digital form. Research team members will distribute online questionnaires to eligible commuters immediately upon alighting at the Malinta and Novaliches terminals. Respondents will complete the instrument without researcher assistance to prevent interviewer bias. Forms with more than two unanswered items will be excluded from the dataset and replaced in subsequent recruitment sessions.
+
+The target sample for the user acceptance survey will be 240 eligible daily commuters, derived by applying Slovin's formula at e = 0.05 to the estimated accessible population of 600 commuters per day across the two instrumented MAVANODA units. A G*Power analysis for a one-sample t-test at α = 0.05 with 80% power and a medium effect size (d = 0.5) yields a minimum required n of 34; the target of 240 substantially exceeds this floor and will provide a buffer for incomplete forms excluded under the two-item non-response rule. If fewer than 34 complete responses are collected by the close of the evaluation window, the research team will extend recruitment to additional evaluation sessions.
+
+Ethical Considerations 
+
+This study will adhere to the ethical requirements governing research involving human participants and personal data under Republic Act No. 10173, the Data Privacy Act of 2012, and the research ethics policies of the Polytechnic University of the Philippines.
+
+Commuter participation in the user acceptance survey will be entirely voluntary. A research team member will explain the study's purpose and scope to each eligible commuter before distributing the instrument, and written informed consent will be obtained from every respondent before the questionnaire is administered. Commuters who decline to participate will not be recorded, replaced through any compensatory mechanism, or excluded from boarding instrumented vehicles. No incentive will be offered for participation to prevent coercion.
+
+The on-board camera module will capture JPEG doorway frames exclusively for passenger counting verification. Frames will be transmitted to the backend server, processed by the YOLOv8n pipeline to extract bounding box coordinates and tracker IDs, and then deleted from server storage within 24 hours of the evaluation session. No facial recognition algorithm will be applied at any stage. Bounding box metadata used for count verification will contain no personally identifiable information. GPS coordinates logged by the system will represent vehicle positions, not individual commuter locations. Commuter "I'm Waiting" GPS coordinates submitted through the mobile application will be stored in Firebase as anonymous map markers and will not be linked to any user account or device identifier.
+
+Survey forms will be assigned numeric codes at the point of encoding. Paper forms will be stored in a locked cabinet accessible only to the research team and will be destroyed after data encoding is verified. The digital dataset containing encoded survey responses will be stored on a password-protected device and will be used exclusively for the statistical analyses described in this study. No individual commuter responses will be reported in identifiable form.
+
+Material Requirements
+
+The hardware and software components described below were selected based on technical compatibility, cost-effectiveness for deployment in Philippine urban transit environments, and alignment with the system architecture described in Chapter 1. Each component addresses a specific functional requirement of the FlowJeep system, from GPS-based location acquisition to machine learning-based passenger load prediction.
+
+Hardware Components
+
+The on-board unit consolidates five electronic components and one enclosure component into a single ruggedized assembly mounted on each instrumented jeepney. Each component addresses a distinct functional requirement within the sensing, processing, or communication layers of the vehicle unit.
+
+Components
+
+Image
+
+Application
+
+ESP32-S3
+
+Microcontroller
+
+Serves as the central processing unit of the vehicle unit. Parses NMEA sentences from the NEO-6M GPS module via UART serial, manages E18-D80NK sensor interrupts via GPIO, triggers the OV2640 camera on IR events via DVP, packages GPS coordinates, IR direction flag, and JPEG frame as a unified payload and publishes it to Firebase Realtime Database via MQTT over the SIM7600 4G LTE module.
+
+u-blox NEO-6M GPS Module
+
+ 
+
+Continuously acquires real-time positional data, including latitude, longitude, speed, and heading, from GPS satellites and transmits NMEA data strings to the ESP32-S3 via UART at configurable intervals.
+
+E18-D80NK Infrared Sensor (×2)
+
+Bidirectional infrared sensors are installed at the jeepney doorway. These sensors detect passenger inflow and outflow events by sensing beam interruptions. Two sequentially positioned sensors determine the direction of passenger movement, distinguishing between boarding and alighting.
+
+SIM7600 4G LTE Module
+
+Handles all cellular data communication between the on-board vehicle unit and the Firebase Realtime Database over MQTT. Transmits GPS coordinates, IR direction flags, passenger count updates, and JPEG doorway frames via MQTT throughout route operation at each two-second interval. Selected over 2G/3G alternatives following the decommissioning of 3G networks by major Philippine carriers.
+
+Arducam OV2640
+
+Captures JPEG-compressed images of the doorway upon each infrared-triggered event via the DVP interface, supplying visual data for vision-based passenger count verification on the backend server.
+
+12V DC to 5V Buck Converter (XL4016)
+
+Steps down the jeepney's 12V electrical system to a stable 5V supply for all on-board components, providing sufficient current headroom to sustain combined peak draw during simultaneous IR trigger and active MQTT transmission events.
+
+Silicone O-Ring Gasket
+
+Weatherproofing seal along the enclosure lid perimeter preventing moisture, dust, and exhaust particulates from entering the housing.
+
+PG7 Cable Glands
+
+Waterproof cable entry fittings at enclosure wire entry points accommodating IR sensor and power input wiring, preventing moisture ingress.
+
+PCB Standoffs and M3 Screws
+
+Internal printed circuit boards are mounted onto a rigid base plate to prevent direct floor contact and reduce vibration-induced solder joint fatigue.
+
+Toggle Switch (12V rated)
+
+Installed between the jeepney's 12V electrical supply line and the XL4016 buck converter input. Allow the driver to manually disconnect the entire on-board unit from the vehicle's electrical system when the engine is off, preventing battery drain during extended parking or overnight stops.
+
+5A Inline Fuse
+
+Electrical Protection Component Function: Installed between the jeepney's 12V supply tap and the toggle switch. Protects the jeepney's electrical system from short circuit faults in the on-board unit wiring by breaking the circuit when current exceeds 5A, preventing electrical fires and wiring damage during fault conditions.
+
+Wire
+
+Direct wiring connects the jeepney's 12V electrical system to the buck converter, routed through a cable gland to maintain enclosure weatherproofing.
+
+Table 1: Hardware Materials Required for the FlowJeep System
+
+Software, Cloud, and Machine Learning Components
+
+The software and cloud layer spans five runtime environments: the ESP32-S3 firmware, the Python Flask backend inference server, the Firebase Realtime Database cloud relay, and the client-side applications. Thirteen components implement the system's vision inference pipeline, machine learning prediction, IoT communication, cloud synchronization, commuter-facing mobile application, and operator dashboard.
+
+Component
+
+Type
+
+Function in FlowJeep
+
+YOLOv8n (Ultralytics)
+
+Computer Vision Model
+
+Processes JPEG doorway frames received by the Flask backend. Generates bounding boxes around all detected persons within the frame in a single inference pass. The nano-scale (n) variant is selected for inference speed, producing detection results suitable for near-real-time frame processing. Detection output is passed immediately to ByteTrack for tracking.
+
+ByteTrack
+
+Multi-Object Tracking Algorithm
+
+Assigns a temporary tracker ID to each person bounding box output by YOLOv8n and maintains those IDs across consecutive frames through trajectory continuity, without requiring appearance-based re-identification. Determines the direction of each tracked individual's crossing trajectory through the doorway to classify each event as boarding or alighting. The ByteTrack-derived crossing count is the vision-verified count applied in the IR-vision fusion rule.
+
+Random Forest Regression (scikit-learn)
+
+Machine Learning Model
+
+Ensemble regression model trained on vision-corrected trip-log data accumulated during Agile sprint testing and field evaluation runs on the Malinta–Novaliches corridor. The expected minimum training dataset is estimated as follows: each instrumented vehicle completes approximately 8–10 trips per operating day on the corridor; at an average of 20 labeled segment-level occupancy records per trip, two vehicles operating across a 30-day sprint period yield an estimated 9,600–12,000 labeled samples as the training baseline prior to final evaluation. This volume is substantially smaller than the one-year, 155-bus-line dataset used by Rashvand et al. (2025) to achieve R² = 0.739, and the disparity in training data scale is explicitly acknowledged as a limitation. So we use, R2 = 0.5 instead. To mitigate data sparsity during early sprints, a K-Fold cross-validation approach (k = 5) is applied to maximize the use of available labeled records. The train/test split for final model evaluation is set at 80/20. 
+
+Python / Flask
+
+Backend Inference Server
+
+Hosts the YOLOv8n–ByteTrack vision pipeline and Random Forest prediction endpoint on a single server process. Receives JPEG frames via MQTT, runs inference, applies the IR-vision fusion rule, and writes fused passenger counts to Firebase. Serves load predictions to the Flutter application via REST API. Computes ETA to the nearest route-accessible stopping point by combining real-time GPS speed and position with historical segment travel times and OSRM-derived road distance to the snapped destination coordinate.
+
+OpenWeatherMap API
+
+External Data Source
+
+Provides real-time weather data for the Malinta–Novaliches corridor at a configurable polling interval. Returns temperature (°C), relative humidity (%), and weather condition code via HTTP GET request. These values are passed as live feature inputs to the Random Forest model at each prediction request, enabling weather-conditional load forecasting. Rashvand et al. (2025) confirmed that weather feature removal measurably degrades Random Forest prediction accuracy on bus ridership datasets.
+
+Firebase Realtime Database
+
+Cloud Database
+
+Cloud-hosted NoSQL database serving as the central synchronization layer between the vehicle unit and both client applications. Receives GPS coordinates and fused passenger counts from the ESP32-S3 via MQTT and distributes updates through persistent event listeners. Stores commuter "I'm Waiting" GPS coordinates, OSRM-derived snapped stopping point coordinates, and offset distances, making all values available to the Flutter and driver-facing interfaces in real time. Also holds the ETA node written by the Flask backend.
+
+Firebase Authentication
+
+Security and Access Control
+
+Manages user identity verification for the FlowJeep Flutter mobile application. Ensures that commuter GPS coordinates submitted through the "I'm Waiting" feature and all associated location data are accessible only to authenticated users, in compliance with the data minimization and consent requirements of the Data Privacy Act of the Philippines (RA 10173). Operates as the access control layer over Firebase Realtime Database, preventing unauthorized read or write access to passenger location and ridership data transmitted through the system pipeline.
+
+MQTT (Message Queuing Telemetry Transport)
+
+Communication Protocol
+
+Publish-subscribe messaging protocol used for all device-to-cloud data transmission. The ESP32-S3 publishes GPS and passenger count payloads and OV2640 JPEG frames to designated MQTT topic channels via the SIM7600 4G LTE module. The Flask backend and Firebase both subscribe to the relevant topics. MQTT is selected over HTTP for its lower bandwidth consumption and reduced server processing overhead under the high-frequency, short-payload transmission demands of continuous IoT vehicle tracking.
+
+Flutter SDK
+
+Mobile Application Framework
+
+Cross-platform mobile development framework used to build the FlowJeep commuter-facing application for both Android and iOS. Utilizes the flutter_map package with OpenStreetMap tile layers for map rendering, displaying real-time jeepney positions as moving markers, current passenger load status, predicted load indicator, dynamic ETA to the nearest route-accessible stopping point with offset distance from the original pin, and a commuter demand marker layer generated from "I'm Waiting" GPS submissions. The "I'm Waiting" feature allows a waiting commuter to submit their GPS coordinate to Firebase with a single tap, appearing immediately on the driver-facing interface.
+
+OpenStreetMap
+
+Map Tile Provider
+
+Provides the base map tiles rendered within the Flutter mobile application. Supplies road-level geographic detail of the Malinta–Novaliches corridor sufficient for vehicle marker display and route path visualization.
+
+OSRM (Open Source Routing Machine)
+
+Routing API
+
+Routing API called by the Flask backend for two functions: snapping the jeepney's GPS coordinate stream onto actual road geometry to produce road-aligned polylines, and projecting commuter-submitted destination pins to the nearest jeepney-accessible roadside point along the operational corridor. The snapped coordinate replaces the raw user pin as the ETA target, ensuring arrival time computations reflect feasible public utility vehicle stopping locations.
+
+Blynk IoT
+
+Operator Dashboard Platform
+
+Receives lightweight telemetry stream from the ESP32-S3 via SIM7600. Renders current passenger count, GPS lock status, LTE signal strength, and system health flags as configurable widgets for the jeepney driver and dispatch operators. Operates as a parallel channel to the Firebase-Flutter pipeline, serving operator-facing operational monitoring rather than commuter-facing information display.
+
+Nominatim
+
+Geocoding API
+
+Converts corridor waypoint coordinates into human-readable street names displayed within the Flutter application. Called during system initialization for a fixed set of waypoints rather than in real time, associating each commuter-facing location reference with a recognizable landmark or street name along the Malinta–Novaliches corridor.
+
+Table 2: Software, Cloud, and Machine Learning Components of the FlowJeep System
+
+ 
+
+All hardware components in Table 1 were selected based on three criteria: technical compatibility with the ESP32-S3's native peripheral interfaces, availability and cost-effectiveness for deployment in the Philippine urban transit context, and documented use in prior Philippine IoT transit deployments. The ESP32-S3 replaces the generic ESP32 used in comparable prior systems by providing a native DVP camera interface that eliminates the need for a separate camera interface board. The specific variant used in FlowJeep is the ESP32-S3-WROOM-1 (N8R8), which integrates 512 KB internal SRAM and 8 MB external PSRAM. The OV2640 operates at VGA resolution (640×480) for doorway frame capture, producing JPEG-compressed frames of approximately 15–40 KB at the compression ratio configured in the firmware. This frame size is well within the available 8 MB PSRAM buffer capacity, confirming that frame buffering is feasible without exceeding on-chip memory limits. UXGA resolution is not used because VGA provides sufficient spatial resolution for YOLOv8n person detection at the 1–2 meter doorway depth, and the lower resolution reduces both frame size and transmission bandwidth. The SIM7600 4G LTE module replaces 2G/3G alternatives — including the widely cited SIM800L — following Globe Telecom's cessation of new 3G SIM issuance in 2020 and PLDT's subsequent 3G network decommissioning, which rendered legacy cellular modules operationally unreliable for new Philippine IoT deployments. Software and cloud components in Table 2 were selected based on documented performance in the transit ML and IoT literature, compatibility with the Agile sprint-based development schedule, and open licensing terms, which reduces barriers to replication and deployment by future researchers and cooperative operators.
+
+Design Project Flow
+
+   
+
+Figure 3. Block Diagram of the Design Project
+
+   Figure 3 presents the block diagram of FlowJeep, showing the complete signal and data flow across five integrated layers: the hardware sensing layer, the on-board processing layer, the connectivity layer, the cloud and database layer, and the backend inference and user interface layer.
+
+The hardware sensing layer consists of three components mounted on each prototype jeepney unit. The u-blox NEO-6M GPS module transmits NMEA-formatted positional sentences to the ESP32-S3 microcontroller via UART at two-to-five-second intervals, supplying latitude, longitude, speed, and heading data. Two E18-D80NK infrared sensors are installed in sequence at the jeepney doorway via GPIO interrupt pins on the ESP32-S3; the order in which the two sensors trigger determines whether the crossing is a boarding or an alighting event. The Arducam OV2640 camera module connects to the ESP32-S3 through the native Digital Video Port interface and captures a JPEG-compressed doorway frame on each detected IR beam-break.
+
+The ESP32-S3 microcontroller functions as the central on-board processing unit. It parses NMEA sentences from the NEO-6M, reads the sequential IR interrupt signals to determine passenger movement direction, triggers the OV2640 to capture a doorway frame on each event, and assembles a unified data payload containing the GPS fix, the IR direction flag, and the JPEG image. This payload travels two parallel paths out of the ESP32-S3.
+
+The first path carries GPS coordinates and running passenger count telemetry. The SIM7600 4G LTE module transmits this data to Firebase Realtime Database via the MQTT protocol. A concurrent lightweight telemetry stream containing the passenger count, GPS lock status, LTE signal strength, and system health flags is pushed to Blynk Cloud, where it renders a live dashboard for the jeepney driver and dispatch operators. Firebase then distributes the incoming GPS and count data to the Flutter mobile application through persistent WebSocket listeners, updating the live vehicle map, load status indicator, ETA panel, route visualization, and commuter demand map on each connected commuter device.
+
+The second path carries the JPEG doorway frames to the backend server running Flask. YOLOv8n processes each received frame and generates bounding boxes around all persons detected within the doorway field of view. ByteTrack assigns a temporary tracker identifier to each individual and tracks movement trajectories across frames to determine crossing direction. The IR-derived and ByteTrack-derived counts are then fused: when a single IR beam-break event is logged but ByteTrack detects multiple person identifiers crossing the threshold simultaneously, the vision count replaces the IR count, correcting for the multi-passenger simultaneous boarding failure mode that infrared sensors alone cannot resolve. Beyond count fusion, the backend server runs three additional inference functions: the Random Forest regression model generates short-term passenger load predictions from time-of-day, day-of-week, weather condition, and accumulated historical ridership inputs; the ETA engine applies route-constrained geospatial snapping to project each commuter's selected destination pin to the nearest jeepney-accessible roadside point along the route polyline, then computes estimated arrival time at that snapped point from the vehicle's GPS position, speed, and historical segment travel data; and commuter GPS coordinates submitted through the 'I'm Waiting' feature are written directly to Firebase Realtime Database and rendered as individual map markers on the commuter-facing, driver-facing, and operator-facing map interfaces. All corrected counts and inference outputs write back to Firebase, where they are distributed to the Flutter application and the Blynk operator dashboard through the same real-time listener mechanism.
+
+A feedback loop connects the output of the backend server back to its Random Forest model. Vision-corrected passenger counts accumulated during active route operation are fed back into the model as additional labeled training data at defined retraining intervals. This mechanism ensures that load prediction accuracy improves as operational ridership data from the Malinta–Novaliches corridor accumulates, progressively enriching the training dataset with corridor-specific ridership patterns accumulated during active route operation.
+
+Statistical Treatment of Data
+
+This section presents the statistical procedures applied to data collected during field testing and user evaluation of FlowJeep. The procedures are organized by evaluation dimension and correspond directly to the four hypotheses and five research sub-questions stated in this chapter. All inferential tests will be conducted at a significance level of α = 0.05. Where the Shapiro-Wilk test indicates that error distributions violate normality assumptions, non-parametric equivalents replace their parametric counterparts, as specified below.
+
+Descriptive Statistics
+
+Descriptive statistics are used to summarize user acceptance data collected through the five-point Likert scale survey administered to daily commuters on the target routes. For each survey item, the mean (M) and standard deviation (SD) will be computed across all respondents. The mean represents the central tendency of ratings per item, while the standard deviation indicates the degree of variation in respondent scores. Overall usability ratings per dimension, covering learnability, operability, and interface satisfaction, are derived by averaging item means within each dimension. Survey responses are interpreted using the following scale: a mean of 4.21 to 5.00 is rated Excellent; 3.41 to 4.20, Good; 2.61 to 3.40, Fair; 1.81 to 2.60, Poor; and 1.00 to 1.80, Very Poor. These ranges apply uniformly to the Perceived Usefulness (PU) and Perceived Ease of Use (PEOU) subscales of the user acceptance instrument.
+
+Rating
+
+Range
+
+Application
+
+Excellent
+
+4.21 – 5.00
+
+ISO/IEC 25010 quality dimensions; TAM subscales (PU, PEOU)
+
+Good
+
+3.41 – 4.20
+
+ISO/IEC 25010 quality dimensions; TAM subscales (PU, PEOU)
+
+Fair
+
+2.61 – 3.40
+
+ISO/IEC 25010 quality dimensions; TAM subscales (PU, PEOU)
+
+Poor
+
+1.81 – 2.60
+
+ISO/IEC 25010 quality dimensions; TAM subscales (PU, PEOU)
+
+Very Poor
+
+1.00 – 1.80
+
+ISO/IEC 25010 quality dimensions; TAM subscales (PU, PEOU)
+
+Table 3. Five-Point Likert Scale Rating Ranges 
+
+Participants of the Study and Sampling
+
+The target population for the user acceptance evaluation consists of daily commuters who use the Malinta, Novaliches jeepney route operated by MAVANODA. Three inclusion criteria apply; must use the corridor as a regular commuting route on at least three days per week, and must have completed at least one full trip aboard an instrumented FlowJeep vehicle during the designated field evaluation period. Commuters below 18 years of age, one-time or irregular users of the route, and riders who did not board an instrumented vehicle are excluded.
+
+The accessible population is bounded by the daily ridership of the two instrumented MAVANODA units deployed for field evaluation. The Changing Transport and GIZ evaluation of the Public Utility Vehicle Modernization Program, conducted in 2019, reported an average daily ridership of 300 passengers per traditional jeepney unit on comparable Metro Manila corridors (Changing Transport, 2019). Because MAVANODA operates traditional jeepneys, the traditional unit figure is applied to the two instrumented vehicles, yielding an estimated accessible population of N = 600 commuters per day. This figure is acknowledged as an approximation: the 2019 data predates the post-pandemic fleet contraction documented in Chapter 1, and actual 2026–2027 ridership may differ. A conservative floor estimate is therefore used, and the margin of uncertainty is noted as a limitation of the sampling computation. Applying Slovin's formula at e = 0.05 produces a minimum required sample of approximately 240. The study therefore targets a minimum of 240 respondents for the user acceptance survey. The G*Power minimum of 34 for a one-sample t-test at α = 0.05 with 80% power and d = 0.5 remains the absolute floor; the Slovin-derived target of 240 substantially exceeds it..
+
+Figure 4.. Slovin’s Formula
+
+Where:
+
+n = required sample size;
+
+N = accessible population (600);
+
+e = margin of error (0.05)
+
+Respondents are selected through purposive sampling. This method is appropriate because the study requires participants who have experienced FlowJeep under actual commuting conditions on the specific route; a criterion that random population sampling cannot satisfy. Within each field evaluation session, all eligible commuters who complete a trip on an instrumented vehicle are invited to participate. Research team members approach each eligible commuter immediately upon alighting, before the commuter leaves the terminal or boarding zone, to ensure responses reflect actual use experience rather than recalled impressions. All participation is voluntary, and commuters who decline are not replaced through any compensatory mechanism; the team instead extends recruitment across additional sessions until the minimum sample is reached.
+
+Summary of All Hypothesis Thresholds and Benchmarks
+
+Hypothesis / RQ
+
+Threshold
+
+Value
+
+Basis
+
+H1 (Acceptability)
+
+μ₀ = 3.40
+
+One-sample t-test
+
+Lower boundary of 'Good' in the study's five-point Likert rating rubric; minimum acceptable performance level for each ISO/IEC 25010 quality dimension
+
+H2 (GPS Accuracy)
+
+μ₀ = 13 m
+
+One-sample t-test (one-tailed)
+
+Tomaštík et al. (2022) — upper bound of horizontal positional error for consumer-grade GPS receivers under urban high-multipath conditions; also cited in Chapter 1 and Chapter 2 of this study
+
+H5 (TAM adoption)
+
+μ₀ = 3.40
+
+One-sample t-test
+
+“Good” of the five-point scale; scores above 3.40 indicate positive commuter adoption intent for PU and PEOU under TAM
+
+H3 (ETA)
+
+μ₀ = 90 s
+
+One-sample t-test (one-tailed)
+
+Researcher-defined ceiling: at 15–25 km/h corridor speeds, a 90-second deviation corresponds to 375–625 m vehicle displacement, beyond which ETA-based boarding decisions become unreliable
+
+H4 (Counting + RF)
+
+R² ≥ 0.50
+
+Pearson r, F-test
+
+Rashvand et al. (2025) — highest R2 across five ML models on a one-year, 155-bus-line dataset; external comparative benchmark for FlowJeep's Random Forest mode but the system will use a smaller threshold because of a much smaller dataset
+
+RQ 4.5 (Marker rate)
+
+p₀ = 0.90
+
+Proportion z-test
+
+Researcher-defined minimum reliability standard for a real-time transit notification feature
+
+RQ 4.5 (Latency)
+
+< 2 seconds
+
+Descriptive mean vs. ceiling
+
+Hasib et al. (2026) and Kassim et al. (2022),  sub-2-second Firebase-mediated IoT relay validated under standard mobile network conditions
+
+All tests
+
+α = 0.05
+
+All inferential tests
+
+Standard significance level in engineering and social science research
+
+Table 9. Master summary of all hypothesis thresholds and statistical benchmarks used in FlowJeep's evaluation.
+
+One-Sample t-Test
+
+The one-sample t-test determines whether the population mean of a set of ratings differs significantly from a specified reference value. The test is applied to Hypothesis 1 and Hypothesis 5. For Hypothesis 1, the test is applied separately to five of the six ISO/IEC 25010:2023 quality characteristics, with the test value set at μ₀ = 3.40, corresponding to the lower boundary of the "Good" rating range. A one-tailed formulation is used because the alternative hypothesis asserts that mean ratings exceed the specified threshold rather than merely differ from it. For Hypothesis 5, the one-sample t-test is applied separately to the Perceived Usefulness and Perceived Ease of Use subscales, with the test value set at μ₀ = 3.40, corresponding to the lower boundary of the 'Good' rating range. This threshold is consistent with H1 and reflects the minimum rating level at which commuters demonstrate a favorable rather than merely neutral disposition toward adopting the system. A score above 3.40 indicates positive adoption intent rather than indifference, which is the operationally meaningful threshold for a transit application targeting non-technical daily commuters. The null hypothesis for each dimension is rejected when the computed t-value exceeds the critical value at the corresponding degrees of freedom and α = 0.05.
+
+Parameter
+
+Parameter
+
+Rationale
+
+Test
+
+One-sample t-test (one-tailed)
+
+Tests whether each quality dimension mean exceeds a fixed reference value
+
+Test value(µ0)
+
+3.40
+
+Lower boundary of the 'Good' rating range; minimum acceptable performance level
+
+Significance level (α)
+
+0.05
+
+Conventional threshold for inferential tests in engineering research
+
+Decision rule
+
+Reject H0 if t > tcrit at (n–1) df, α = 0.05
+
+Mean exceeding 3.40 confirms the system reaches at least 'Good' on that dimension
+
+Applied to
+
+Functional Suitability, Usability, Reliability, Performance Efficiency, Security
+
+Five ISO/IEC 25010:2023 quality characteristics evaluated in RQ 3
+
+Table 4. One-sample t-test parameters for Hypothesis 1
+
+The same threshold value of μ₀ = 3.40 applies to both Hypothesis 1 and Hypothesis 5 because both evaluate user-rated system quality on the same five-point Likert scale using the same rating rubric. Hypothesis 1 applies the threshold to technical quality dimensions assessed by experienced commuters, while Hypothesis 5 applies it to perceived utility and ease-of-use dimensions assessed by general daily commuters. The threshold is not adjusted between the two hypotheses because the rating instrument and scale are identical, and a consistent minimum performance standard is appropriate across both evaluation dimensions.
+
+Parameter
+
+Value
+
+Rationale
+
+Test
+
+One-sample t-test (one-tailed)
+
+Tests whether PU and PEOU means exceed the scale neutral point
+
+Test value (μ₀)
+
+3.40
+
+Exact "Good” of the five-point scale; scores above 3.40 indicate positive adoption intent under TAM
+
+Significance level (α)
+
+0.05
+
+Conventional threshold for inferential tests in engineering research
+
+Decision rule
+
+Reject H₀ if t > t_crit at (n-1) df, α = 0.05
+
+Mean PU or PEOU exceeding 3.40 indicates commuters lean favorable rather than indifferent or negative
+
+Applied to
+
+Perceived Usefulness (PU) subscale; Perceived Ease of Use (PEOU) subscale
+
+Six-item Likert subscales adapted from Davis (1989); evaluated separately for each construct
+
+Table 5. One-sample t-test parameters for Hypothesis 5.
+
+One sample t-Test and Wilcoxon Signed-Rank Test
+
+GPS positional accuracy and ETA computation accuracy, addressed in Hypothesis 2 and Hypothesis 3 respectively, are evaluated by testing whether each mean error distribution falls below a defined performance ceiling, rather than by testing for the presence or absence of a difference between paired values. This formulation is appropriate because the research objective is to confirm that system error remains within an operationally acceptable bound, not to determine whether any difference from zero exists. A non-directional difference test for these hypotheses would be logically inverted: it would treat the presence of a significant difference as the favorable finding, when the study's actual performance standard is that errors stay small.
+
+For GPS positional accuracy, each observation consists of the Haversine distance in meters between the coordinate reported by the FlowJeep vehicle unit and the corresponding ground-truth coordinate recorded at the same reference point using a secondary GPS-enabled device. The ceiling against which the sample mean is tested is 13 meters, the upper bound reported by Tomaštík et al. (2022) for consumer-grade GPS horizontal accuracy under dense urban multipath conditions — the same figure cited in Chapters 1 and 2 of this study as the expected accuracy range for module-grade receivers on the Malinta–Novaliches corridor. A one-tailed one-sample t-test evaluates whether the mean Haversine error is significantly less than 13 meters at α = 0.05. The null hypothesis is rejected when the computed t-value exceeds the critical value at (n − 1) degrees of freedom, indicating that observed positional error falls below the ceiling with statistical confidence.
+
+For ETA computation accuracy, each observation consists of the absolute deviation in seconds between the system-computed arrival time and the actual arrival time recorded by the field observer at each snapped stopping point. The ceiling is set at 90 seconds. At the average jeepney corridor speed of 15–25 km/h, a 90-second deviation corresponds to a vehicle displacement of approximately 375–625 meters — one to two stopping-point intervals on the route — beyond which a commuter relying on the displayed ETA would make an incorrect boarding decision. This ceiling is researcher-defined and is disclosed as such. A one-tailed one-sample t-test evaluates whether the mean absolute deviation is significantly less than 90 seconds at α = 0.05.
+
+Prior to applying the one-sample t-test in either case, the Shapiro-Wilk test is applied to each error distribution to assess normality. Where normality holds, the one-sample t-test is used. Where normality is violated, the Wilcoxon signed-rank test replaces it, testing the sample median against the same ceiling value. Mean Absolute Error is reported alongside the inferential result in both cases to describe average error magnitude as a practical performance descriptor independent of the hypothesis decision.
+
+Metric
+
+Test (Normal)
+
+Test (Non-Normal)
+
+Observation Unit
+
+Threshold
+
+GPS positional accuracy
+
+One-sample t-test (one-tailed)
+
+Wilcoxon signed-rank
+
+Mean Haversine distance (m) between FlowJeep coordinate and ground-truth coordinate at 10 fixed reference points
+
+H₀ rejected if mean error < 13 m at α = 0.05; 13 m ceiling derived from Tomaštík et al. (2022) upper bound for consumer-grade GPS under urban multipath
+
+ETA computation accuracy
+
+One-sample t-test (one-tailed)
+
+Wilcoxon signed-rank
+
+Mean absolute deviation (seconds) between system-computed ETA and actual recorded arrival at each snapped stopping point
+
+H₀ rejected if mean MAD < 90 s at α = 0.05; ceiling defined as the deviation beyond which commuter boarding decisions based on the ETA display become unreliable at corridor speeds
+
+Normality check
+
+Shapiro-Wilk test
+
+—
+
+Applied to each error distribution prior to selecting parametric or non-parametric test
+
+—
+
+Significance level (α)
+
+0.05
+
+0.05
+
+Both tests conducted at α = 0.05
+
+—
+
+Supporting metric
+
+MAE reported alongside inferential result
+
+—
+
+Low MAE + non-significant result = close agreement with ground truth, no systematic bias
+
+—
+
+Table 6. Statistical test selection and observation units for Hypothesis 2 and 3
+
+Mean Absolute Error
+
+Mean Absolute Error measures the average magnitude of prediction or estimation error between system output and corresponding ground-truth measurements, without regard to direction. MAE is applied in two evaluation contexts. For ETA estimation, MAE measures the average absolute deviation in seconds between the system-computed arrival time and the actual recorded arrival time at each pointalong the Malinta–Novaliches corridor. For passenger load prediction, MAE measures the average absolute difference between the Random Forest model's predicted passenger count and the field-observer verified count per trip segment. Lower MAE values indicate closer agreement between system output and observed reality in both contexts.
+
+Root Mean Squared Error
+
+Root Mean Squared Error supplements MAE by penalizing larger prediction errors more heavily than smaller ones, making it sensitive to outlier predictions. RMSE is applied to the passenger load prediction model to determine whether large deviations in predicted occupancy occur during peak-hour conditions or adverse weather scenarios along the corridor. A low RMSE relative to the mean observed passenger count indicates that the Random Forest model produces consistent predictions across the full range of input conditions encountered during field testing, rather than achieving a low mean error through the cancellation of large positive and negative outliers.
+
+One-Way Repeated Measures ANOVA and Friedman Test with Post-Hoc Pairwise Comparisons
+
+Passenger counting accuracy, addressed in Hypothesis 4, will be evaluated across three within-subject conditions measured on the same trip segments: counts produced by the infrared-only sensor system, counts produced by the fused IR-and-vision system (IR + YOLOv8n + ByteTrack), and field-observer ground-truth counts. Because all three values are obtained from the same jeepney trips, a one-way repeated measures ANOVA tests whether mean passenger counts differ significantly across the three conditions. Where Mauchly's test of sphericity indicates a violation, the Greenhouse-Geisser correction is applied to the degrees of freedom. Where the distribution of differences violates normality as determined by the Shapiro-Wilk test, the Friedman test replaces the repeated measures ANOVA as the non-parametric alternative. A statistically significant omnibus result is followed by Bonferroni-corrected pairwise comparisons to identify which specific pairs differ significantly: IR-only versus ground truth, fused versus ground truth, and IR-only versus fused. Counting accuracy percentage, defined as the number of correctly counted boarding and alighting events divided by the total number of field-observer verified events multiplied by 100, is reported separately for both the IR-only and fused systems as a practical performance descriptor alongside the inferential result.
+
+Component
+
+Test / Metric
+
+Threshold / Benchmark
+
+Counting accuracy (3 within-subject conditions)
+
+Repeated measures ANOVA (Friedman if non-normal)
+
+Significant omnibus result -> Bonferroni-corrected pairwise comparisons; primary interest: fused system significantly closer to ground truth than IR-only
+
+Sphericity check
+
+Mauchly's test
+
+Greenhouse-Geisser correction applied if violated
+
+Normality check
+
+Shapiro-Wilk
+
+Non-normal distribution -> Friedman test replaces repeated measures ANOVA
+
+Significance level (α)
+
+0.05
+
+Applied to all counting accuracy inferential tests
+
+RF load prediction correlation
+
+Pearson r (Spearman if non-normal)
+
+Significant at α = 0.05; direction and magnitude of linear relationship between predicted and observed occupancy
+
+Coefficient of determination (R²)
+
+F-test for R² significance
+
+Benchmark: R² ≥ 0.50 (Rashvand et al., 2025 — Random Forest on bus ridership data with comparable temporal and meteorological features)
+
+Counting accuracy %
+
+Descriptive (reported separately)
+
+(Correct events / total field-observer-verified events) x 100; reported for IR-only and fused system independently
+
+Table 7. Statistical procedures and benchmarks for Hypothesis 4
+
+Pearson Correlation and Coefficient of Determination
+
+The correspondence between the Random Forest model's predicted passenger loads and field-observed passenger loads, addressed in Hypothesis 4, will be evaluated through Pearson correlation (r) and the coefficient of determination (R²). Pearson r measures the direction and magnitude of the linear relationship between predicted and observed values across all trip segments in the evaluation dataset, and is reported with its associated p-value to establish statistical significance at α = 0.05. Where the residual distribution fails the Shapiro-Wilk normality test, Spearman's rank correlation replaces Pearson's r. R² expresses the proportion of variance in observed passenger load that the model explains, on a scale from 0 to 1, and is reported against the benchmark value of 0.739 established by Rashvand et al. (2025) for Random Forest regression on bus ridership data. The F-test for R² significance determines whether the proportion of variance explained by the model differs significantly from zero at α = 0.05.
+
+Commuter Waiting Marker Display Accuracy and Latency
+
+The real-time commuter waiting location display feature, addressed in RQ 4.5, will be evaluated as a functional correctness and performance efficiency problem rather than an inferential one, consistent with the feature's nature as a Firebase-based GPS coordinate relay rather than a spatial prediction system. Three metrics are applied. Marker display success rate will be computed as the number of "I'm Waiting" activations that produced a correctly visible marker on the driver map divided by the total number of activations triggered during field testing, multiplied by 100, and expressed as a percentage. Marker positional accuracy will be computed as the mean Haversine distance in meters between the Firebase-recorded coordinate and the commuter's field-verified location at the time of activation, reported with standard deviation, using the same Haversine distance formula applied to GPS vehicle tracking accuracy in Hypothesis 2. Display latency will be computed as the mean elapsed time in seconds between a commuter's activation of the "I'm Waiting" feature and the appearance of the corresponding marker on the driver-facing map interface, reported with standard deviation, and evaluated under the Performance Efficiency characteristic of ISO/IEC 25010. Where the panel requires a formal inferential test for this research question, a one-sample proportion z-test is applied to the marker display success rate against a reference threshold of p₀ = 0.90, with the null hypothesis that the true display success rate does not exceed 90% rejected at α = 0.05.
+
+Metric
+
+Threshold
+
+Test
+
+Basis
+
+Marker display success rate
+
+p₀ = 0.90 (90%)
+
+One-sample proportion z-test, α = 0.05
+
+Researcher-defined minimum reliability floor for a real-time transit notification feature
+
+Marker positional accuracy
+
+Mean Haversine error (m) ± SD
+
+Descriptive; same Haversine formula as GPS vehicle tracking (Hypothesis 2)
+
+Expected range: 7-13 m (Tomaštík et al., 2022 — smartphone GPS under urban multipath)
+
+Display latency
+
+< 2 seconds
+
+Mean elapsed time (s) ± SD vs. ceiling
+
+Hasib et al. (2026) and Kassim et al. (2022) — sub-2-second Firebase IoT relay under standard mobile network conditions
+
+Table 8. Performance thresholds for the commuter demand marker feature (RQ 4.5)
+
+Multiple Constraints
+
+The design and deployment of FlowJeep are governed by economic constraints that shaped every layer of the system architecture. Because MAVANODA and comparable jeepney cooperatives operate with limited capital reserves, the research team selected all hardware components exclusively from commercially available catalog modules: the ESP32-S3-WROOM-1 microcontroller, the u-blox NEO-6M GPS module, the E18-D80NK infrared sensor pair, the SIM7600 4G LTE module, and the Arducam OV2640 camera are all standard-grade parts sourced from the local Philippine electronics market. Custom-fabricated integrated circuits and proprietary sensing hardware were ruled out at the requirements stage on cost grounds. The same criterion governed software selection: Firebase Realtime Database, Blynk IoT, OpenStreetMap tile rendering, OSRM, Nominatim, YOLOv8n, ByteTrack, scikit-learn, and Flutter all operate under free or open-source licensing, eliminating recurring software licensing fees for cooperative operators who adopt the platform beyond this prototype. OpenWeatherMap API calls are rate-constrained by the free tier and are polled at a configurable interval rather than per-event to remain within that limit. The SIM7600 4G LTE module introduces a recurring cellular data cost per instrumented vehicle unit.
+
+The manufacturability and health and safety constraints of FlowJeep are closely linked through the physical design of the on-board unit. The unit consolidates five electronic components into a single ruggedized enclosure assembled without custom PCBs. Internal boards are elevated on PCB standoffs and M3 screws to reduce vibration-induced solder joint fatigue, a direct response to the mechanical environment of a working jeepney. The enclosure lid is sealed with a silicone O-ring gasket, and PG7 cable glands seal all wire entry points against moisture, dust, and exhaust particulates. This weatherproofing is achieved through design intent rather than a rated IP classification. The all-catalog-component approach means a cooperative operator or future researcher can replicate the unit without PCB fabrication equipment, which the manuscript frames as an explicit replicability goal. Electrical safety is addressed through a 5A inline fuse installed between the jeepney's 12V supply tap and the XL4016 buck converter, breaking the circuit under a short-circuit fault before current can damage the vehicle's wiring harness or ignite adjacent materials. A 12V-rated toggle switch allows the driver to disconnect the entire unit from the vehicle's electrical system when the engine is off, eliminating standby current draw during overnight parking. The buck converter steps the 12V supply to a stable 5V rail for all active components.
+
+The environmental and ethical constraints of the system address its sustained operation under Philippine urban conditions and its handling of passenger data. The on-board unit draws power from the jeepney's running electrical system and carries no onboard battery, which eliminates lithium battery disposal concerns but means the unit cannot transmit telemetry while the vehicle is stationary with the engine off. The Flask backend server hosting the YOLOv8n inference pipeline and the Random Forest model is not described in terms of hardware specification or hosting environment, leaving the server-side power and thermal footprint uncharacterized. On the ethical side, the camera module captures JPEG doorway frames only on IR-triggered events rather than continuously, limiting the volume of image data in transit. Frames are transmitted to the Flask backend, processed by YOLOv8n to extract bounding box coordinates and ByteTrack tracker IDs, and deleted from server storage within 24 hours of each evaluation session. No facial recognition algorithm is applied at any stage, and bounding box metadata carries no personally identifiable information. Commuter GPS coordinates submitted through the "I'm Waiting" feature are stored in Firebase as anonymous markers unlinked to any user account or device identifier, with Firebase Authentication enforcing access control over the Realtime Database under the data minimization requirements of RA 10173. The user acceptance survey applies numeric codes to all forms at the point of encoding, stores paper instruments in a locked cabinet accessible only to the research team and destroys them after digital encoding is verified.
+
+ 3D Model
+
+Figure 5: Front View of the Prototype
+
+Figure 6: Top View of the Prototype
+
+Figure 7: Back View of the Prototype
+
+Figure 8: Right Side View of the Prototype
+
+Figure 9: Left  Side View of the Prototype
+
+ References
+
+AlKhereibi, A. H., Wakjira, T. G., Kucukvar, M., & Onat, N. C. (2023). Predictive machine learning algorithms for metro ridership based on urban land use policies in support of transit-oriented development. Sustainability, 15(2), 1718. https://doi.org/10.3390/su15021718 
+
+Anuprathibha, T., Sivanathan, M., Prithiv, K., Naveen, N., Kabilan, B., & Sabarish, B. (2025, May). Real-time tracking of public transport using sensor technology to enhance efficiency. 2025 International Conference on Intelligent Manufacturing and Automation (ICIMA), 315–320. 315-320. 10.1109/ICIMA64861.2025.11073931. 
+
+Cabalza, D. (2024). PUVs yet to consolidate get 'warning' up to May 15. Inquirer.net. https://newsinfo.inquirer.net/1935547/puvs-yet-to-consolidate-get-warning-up-to-may-15  
+
+Changing Transport. (2019). Modernising public transport in the Philippines: An evaluation of the PUV Modernization Program. GIZ TRANSfer Project. https://changing-transport.org/modernizing-public-transport-in-the-philippines/
+
+Costa, M.A., Marra, A.D. & Corman, F. Public Transport Commuting Analytics: A Longitudinal Study Based on GPS Tracking and Unsupervised Learning. Data Sci. Transp. 5, 15 (2023). https://doi.org/10.1007/s42421-023-00077-8 
+
+Culla, L. (2025). Wasted hours, crowded lines: How the PUV shortage wastes commuters' time. The Philippine Star. https://www.philstar.com/headlines/2025/07/29/2459611/wasted-hours-crowded-lines-how-puv-shortage-wastes-commuters-time
+
+Decena, R., et al. (2026). JeePS 2.0: Enhancing a Real-Time PUV Tracking System. In Proceedings of the Workshop on Computation: Theory and Practice (WCTP 2025) (pp. 646–666). Atlantis Press. https://www.atlantis-press.com/article/126023789.pdf
+
+Dimalanta, R., Atienza, J. M., & Samonte, E. (2023). Putting transport workers and commuters first: The route to just transition in public transport modernization (UP CIDS Discussion Paper 2023-01). University of the Philippines Center for Integrative and Development Studies. https://cids.up.edu.ph/wp-content/uploads/2023/03/Putting-Transport-Workers-and-Commuters-First-The-Route-to-Just-Transition-in-Public-Transport-Modernization.pdf
+
+Farkas, Károly & Nagy, Adam & Tomas, Timon & Szabo, Robert. (2014). Participatory sensing based real-time public transport information service. 141-144. https://www.researchgate.net/publication/269306982_Participatory_sensing_based_real-time_public_transport_information_service 
+
+Gonzaga, E. L. V., et al. (2023). Jeepney Passenger Real-time Alert (PaRA) device: A web-based automated notification system (Thesis, Bulacan State University). ResearchGate. https://www.researchgate.net/publication/370527821_Jeepney_Passenger_Real-time_Alert_PaRA_Device_A_Web-based_Automated_Notification_System
+
+Haig, A., Hayati, S. A., & Tomasic, A. (2022). Real-time detection of crowded buses via mobile phones. arXiv. https://doi.org/10.48550/arXiv.2112.06050 
+
+Hasib, A., & Akib, A. S. M. A. S. (2026). Cloud-enabled IoT system for real-time environmental monitoring and remote device control using Firebase. arXiv. https://www.researchgate.net/publication/400085414_Cloud-Enabled_IoT_System_for_Real-Time_Environmental_Monitoring_and_Remote_Device_Control_Using_Firebase 
+
+Ignacio, J. B. B., Millo, M. P., Vicente, R. Y., & Tennom, J. M. A. (2024). Development of an Internet of Things (IoT)-based real-time public transport passenger tracking system. Isabela State University Linker: Journal of Engineering, Computing, and Technology, 2(2). https://ejournals.ph/article.php?id=31691
+
+International Organization for Standardization. (2023). Systems and software engineering — Systems and software quality requirements and evaluation (SQuaRE) — Product quality (ISO/IEC 25010:2023). ISO. https://www.iso.org/standard/78176.html
+
+Jeong, S., Oh, C., & Jeong, J. (2024). BAT-Transformer: Prediction of bus arrival time with transformer encoder for smart public transportation system. Applied Sciences, 14(20), 9488. https://doi.org/10.3390/app14209488 
+
+Jurak, J., Osman, K., Sikirić, M., & Šimunović, L. (2023). Wireless sensor network architecture for passenger counting in public transportation. Transportation Research Procedia, 73, 227–232. https://doi.org/10.1016/j.trpro.2023.12.115 
+
+Kassim, Murizah & Salleh, Ammar & Shahbudin, Shahrani & Yusoff, Marina & Kamaluddin, Nur. (2022). IoT Bus Tracking System Localization via GPS-RFID. 1-6.https://www.researchgate.net/publication/359785552_IoT_Bus_Tracking_System_Localization_via_GPS-RFID 
+
+Land Transportation Franchising and Regulatory Board. (2023). 2023 annual throughput and public utility vehicle route distribution report. Department of Transportation. Quezon City, Philippines.
+
+Liu, Y., et al. (2022). Exploring the impact of weather on Metro demand forecasting using machine learning method. arXiv. https://arxiv.org/pdf/2210.13965
+
+Mat Tahir, M. S., Yi, K. W., Mohtar, S., Raja Ikram, R. R., & Othman, Z. (2025). Smart mobility on campus: A real-time GPS bus tracking system with cloud integration. International Journal of Research and Innovation in Social Science, 9(9), 17–33. https://rsisinternational.org/journals/ijriss/articles/smart-mobility-on-campus-a-real-time-gps-bus-tracking-system-with-cloud-integration/ 
+
+Mayo, F., & Taboada, E. (2022). Ranking factors affecting public transport mode choice of commuters in an urban city of a developing country using analytic hierarchy process: the case of Metro Cebu, Philippines. Transportation Research Interdisciplinary Perspectives, 4. https://www.sciencedirect.com/science/article/pii/S2590198219300776 
+
+Melo, S., Gomes, R., Abbasi, R., & Arantes, A. (2024). Demand-Responsive Transport for Urban Mobility: Integrating Mobile Data Analytics to Enhance Public Transportation Systems. Sustainability, 16(11), 4367. https://doi.org/10.3390/su16114367 
+
+Merry, K., & Bettinger, P. (2022). Smartphone GPS accuracy study in an urban environment. PLOS ONE, 14(7), Article e0219890. https://doi.org/10.1371/journal.pone.0219890
+
+Micko, K., Papcun, P., & Zolotova, I. (2023). Review of IoT sensor systems used for monitoring the road infrastructure. Sensors, 23(9), Article 4469. https://doi.org/10.3390/s23094469
+
+MIT Atlas of Popular Transport. (n.d.). Manila. Massachusetts Institute of Technology. https://atlasofpopulartransport.mit.edu/manila
+
+Nasir, M. N. M., et al. (2025). Smart asset tracking and monitoring: A practical approach for resource optimization. International Journal of Research and Innovation in Social Science, 9(8), 5141–5152. https://rsisinternational.org/journals/ijriss/Digital-Library/volume-9-issue-8/5141-5152.pdf
+
+Oliver Wyman. (2024). Urban Mobility Readiness Index 2024. Oliver Wyman. https://www.oliverwyman.com/our-expertise/insights/2024/nov/urban-mobility-readiness-index-2024.html
+
+Paltep, L. M., et al. (2025). PAYSADA: An architectural design for an automated fare collection and tracking system for jeepneys. International Journal of Latest Technology in Engineering, Management & Applied Science, 14(6), 348–355. https://doi.org/10.51583/IJLTEMAS.2025.140600043
+
+Pargaonkar, S. (2023). A comprehensive research analysis of software development life cycle (SDLC) agile and waterfall model advantages, disadvantages, and application suitability in software quality engineering. International Journal of Scientific and Research Publications, 13(8). http://dx.doi.org/10.29322/IJSRP.13.08.2023.p14015
+
+Radovan, A., Mršić, L., Đambić, G., & Mihaljević, B. (2024). A review of passenger counting in public transport concepts with solution proposal based on image processing and machine learning. Eng, 5(4), 3284–3315. https://doi.org/10.3390/eng5040172
+
+Ragunton, C.D., Pacaldo, Z., Addawe, J. (2024). JeePS: Designing a Realtime Public Transportation Tracking System. In: Mylonas, P., Kardaras, D., Caro, J. (eds) Novel and Intelligent Digital Systems: Proceedings of the 4th International Conference (NiDS 2024). NiDS 2024. Lecture Notes in Networks and Systems, vol 1170. Springer, Cham. https://doi.org/10.1007/978-3-031-73344-4_35 
+
+Rashvand, S., Gholami, A. A Machine Learning Framework for Daily Bus Passenger Demand Prediction Considering Weather, Air Quality, and Day Type Effects. Int. J. ITS Res. (2025). https://doi.org/10.1007/s13177-025-00567-9
+
+Robles, L. R., & Gaspay, S. M. (2024). Examining women’s commuting experience in urban Philippines: A photovoice exercise on human security (Discussion Paper No. 20). JICA Ogata Research Institute. https://www.jica.go.jp/english/jica_ri/publication/discussion/_icsFiles/afieldfile/2024/03/26/Discussion_Paper_No.20.pdf 
+
+Rocco di Torrepadula, Franca & Napolitano, Enea & Di Martino, Sergio & Mazzocca, Nicola. (2024). Machine Learning for public transportation demand prediction: A Systematic Literature Review. Engineering Applications of Artificial Intelligence. 137. 109166. 10.1016/j.engappai.2024.109166. 
+
+Romero, M. B. (2024). PUV modernization still 'idling' — DoTr. Daily Tribune. https://tribune.net.ph/2024/01/03/puv-modernization-still-idling-dotr
+
+Sarmiento, J.C. & Ofiaza, J.C. (2023). Jeepney passenger real-time alert (PaRA) device. ResearchGate. https://www.researchgate.net/publication/370527821
+
+Tan, W. M., & Valdez, J. T. (2023). Leveraging electronic device outputs for service quality assessment of public transportation systems. Transportation Research Interdisciplinary Perspectives. https://doi.org/10.1016/j.trip.2023.100963 
+
+Tiglao, N., Veyra, J., & Tolentino, N. (2022). The quality of service perception among public transport users in Metro Manila considering dominance of paratransit modes. EasyChair Preprint No. 1303 https://easychair.org/publications/preprint/ghnm/open 
+
+Tomaštík, Julián & Sr, Julián & Saloň, Šimon & Piroh, Rastislav. (2022). Horizontal accuracy and applicability of smartphone GNSS positioning in forests. Forestry. https://www.researchgate.net/publication/306052159_Horizontal_accuracy_and_applicability_of_smartphone_GNSS_positioning_in_forests 
+
+Velastin, S. A., Fernández, R., Espinosa, J. E., & Bay, A. (2022). Detecting, tracking and counting people getting on/off a metropolitan train using a standard video camera. Sensors, 20(21), 6251. https://doi.org/10.3390/s20216251
+
+Venkatapathi, P., Vaishnavi, M., Kumar Ram, K., Nuthan Kumar, V., & Kota, H. R. (2024). Developing a scalable public bus tracking system with IoT technology. International Journal for Research in Applied Science & Engineering Technology (IJRASET), 12(11). https://www.ijraset.com/best-journal/Developing-a-scalable-public-bus-tracking-system-with-IOT-Technology 
+
+Weng, D., Hou, Z., Meng, Y., Cai, M., & Chan, Y. (2023). Characterization and mitigation of urban GNSS multipath effects on smartphones. Measurement, 223, Article 113766. https://doi.org/10.1016/j.measurement.2023.113766
+
+Zulueta, T. M. T., Ong, A. K. S., German, J. D., Gumasing, M. J. J., & Chico, J. C. D. (2024). Implications of the progression to sustainable public transportation: An insight into modern jeepney shift from the Philippines. https://doi.org/10.3390/su16103912
