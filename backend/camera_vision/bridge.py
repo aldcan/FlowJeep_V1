@@ -1,3 +1,4 @@
+from http.server import HTTPServer, BaseHTTPRequestHandler
 """
 FlowJeep backend bridge  (put this file next to your config.py)
 
@@ -71,7 +72,7 @@ BASE_TOPIC = f"flowjeep/{TOPIC_SECRET}/{JEEPNEY_ID}"
 # fractions of the image. (0, 0, 1, 1) = whole picture. Narrow it to the doorway later.
 DOORWAY_ZONE = (0.0, 0.0, 1.0, 1.0)
 
-SAVE_IMAGES = False           # keep False for privacy; True saves event_<id>.jpg in logs/
+SAVE_IMAGES = True           # keep False for privacy; True saves event_<id>.jpg in logs/
 IMAGE_WAIT_SECONDS = 90       # if an image never completes, fall back to the IR count
 FIREBASE_TIMEOUT = 4.0
 STATE_FILE = LOGS_DIR / "bridge_state.json"
@@ -184,18 +185,21 @@ def detect_people(jpeg: bytes):
     for box in res.boxes:
         x1, y1, x2, y2 = box.xyxy[0].tolist()
         conf = float(box.conf[0])
-        bw, bh = x2 - x1, y2 - y1
-        # size filters from config.py are written for 640x480 frames
-        if bh < MIN_PERSON_HEIGHT * (h / 480.0) or bw < MIN_PERSON_WIDTH * (w / 640.0):
-            continue
-        ratio = bh / max(bw, 1.0)
-        if not (MIN_ASPECT_RATIO <= ratio <= MAX_ASPECT_RATIO):
-            continue
+        # Center of box in normalized 0..1 coordinates
         cx, cy = ((x1 + x2) / 2) / w, ((y1 + y2) / 2) / h
         if not (zx1 <= cx <= zx2 and zy1 <= cy <= zy2):
             continue
         count += 1
         best = max(best, conf)
+    
+    # Save YOLO annotated frame
+    try:
+        annotated = res.plot()
+        cv2.imwrite(str(LOGS_DIR / "latest_detected.jpg"), annotated)
+        public_dir = Path(__file__).resolve().parent.parent.parent / "frontend" / "web" / "public"
+        cv2.imwrite(str(public_dir / "latest_detected.jpg"), annotated)
+    except Exception as e:
+        log.warning("Could not save annotated frame: %s", e)
     return count, best
 
 
@@ -209,11 +213,24 @@ def handle_telemetry(text: str):
         log.warning("Bad telemetry: %s", text)
         return
     try:
-        lat, lng, spd, hdg = float(p[1]), float(p[2]), float(p[3]), float(p[4])
-        sats, hdop, fix = int(p[5]), float(p[6]), int(p[7])
-        ir_in, ir_out = int(p[8]), int(p[9])
-    except ValueError:
-        log.warning("Bad telemetry values: %s", text)
+        if not p[1].replace(".", "", 1).replace("-", "", 1).isdigit():
+            # Format: T;jeepneyId;lat;lng;spd;hdg;sats;occ;ir_in;ir_out;upSec
+            jid = p[1]
+            lat, lng = float(p[2]), float(p[3])
+            spd, hdg = float(p[4]), float(p[5])
+            sats = int(p[6])
+            hdop = 1.0
+            fix = 1 if (lat != 0.0 and lng != 0.0) else 0
+            ir_in, ir_out = int(p[8]), int(p[9])
+        else:
+            # Format: T;lat;lng;spd;hdg;sats;hdop;fix;ir_in;ir_out;upSec
+            jid = JEEPNEY_ID
+            lat, lng = float(p[1]), float(p[2])
+            spd, hdg = float(p[3]), float(p[4])
+            sats, hdop, fix = int(p[5]), float(p[6]), int(p[7])
+            ir_in, ir_out = int(p[8]), int(p[9])
+    except (ValueError, IndexError) as err:
+        log.warning("Bad telemetry values: %s (%s)", text, err)
         return
 
     now_ms = int(time.time() * 1000)
@@ -271,7 +288,9 @@ def handle_event(text: str):
         return
     eid = p[1]
     try:
-        info = {"dir": p[2], "ir_entry": int(p[3]), "ir_exit": int(p[4]), "n_img": int(p[5])}
+        # ESP32 sends 1 image per doorway event; ensure n_img is at least 1 so try_resolve waits for the photo
+        raw_n_img = int(p[5])
+        info = {"dir": p[2], "ir_entry": int(p[3]), "ir_exit": int(p[4]), "n_img": 1 if raw_n_img <= 0 else raw_n_img}
     except ValueError:
         log.warning("Bad event values: %s", text)
         return
@@ -344,6 +363,12 @@ def handle_chunk(text: str):
 
 
 def process_image(eid: str, no: int, jpeg: bytes):
+    try:
+        (LOGS_DIR / "latest_camera.jpg").write_bytes(jpeg)
+        public_dir = Path(__file__).resolve().parent.parent.parent / "frontend" / "web" / "public"
+        (public_dir / "latest_camera.jpg").write_bytes(jpeg)
+    except Exception as e:
+        log.warning("Could not save latest_camera: %s", e)
     if SAVE_IMAGES:
         try:
             (LOGS_DIR / f"event_{eid}_{no}.jpg").write_bytes(jpeg)
@@ -492,7 +517,120 @@ def on_message(client, userdata, msg):
         handle_chunk(text)
 
 
+
+# ---------------------------------------------------------------------------
+# LIVE CAMERA VIEWER HTTP SERVER (PORT 8080)
+# ---------------------------------------------------------------------------
+class CameraViewerHandler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass  # Quiet logging
+
+    def do_GET(self):
+        if self.path.startswith("/latest_camera.jpg"):
+            f = LOGS_DIR / "latest_camera.jpg"
+            if f.exists():
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(f.read_bytes())
+                return
+            self.send_error(404)
+            return
+        elif self.path.startswith("/latest_detected.jpg"):
+            f = LOGS_DIR / "latest_detected.jpg"
+            if f.exists():
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(f.read_bytes())
+                return
+            self.send_error(404)
+            return
+        elif self.path == "/" or self.path.startswith("/index"):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            gps_str = f"{last_gps[0]:.6f}, {last_gps[1]:.6f}" if last_gps else "Acquiring GPS fix..."
+            has_img = (LOGS_DIR / "latest_camera.jpg").exists()
+            t_now = int(time.time())
+            if has_img:
+                img_html = f'''
+                <div style="display:flex; gap:20px; flex-wrap:wrap; margin-top:20px;">
+                  <div style="flex:1; min-width:320px;">
+                    <div style="font-weight:600; margin-bottom:8px; color:#94a3b8;">ESP32-CAM Raw Snapshot</div>
+                    <img src="/latest_camera.jpg?t={t_now}" style="width:100%; border-radius:10px; border:2px solid #334155; background:#000;" />
+                  </div>
+                  <div style="flex:1; min-width:320px;">
+                    <div style="font-weight:600; margin-bottom:8px; color:#34d399;">YOLOv8 AI Detection (Bounding Boxes)</div>
+                    <img src="/latest_detected.jpg?t={t_now}" style="width:100%; border-radius:10px; border:2px solid #10b981; background:#000;" />
+                  </div>
+                </div>'''
+            else:
+                img_html = '''
+                <div style="padding:48px 24px; background:#1e293b; border-radius:12px; text-align:center; color:#94a3b8; margin-top:24px; border:1px dashed #475569;">
+                  <div style="font-size:36px; margin-bottom:12px;">📷</div>
+                  <h3 style="color:#f8fafc; margin:0 0 8px 0;">Waiting for Camera Event...</h3>
+                  <p style="margin:0; font-size:14px; max-width:500px; margin:auto;">
+                    Wave your hand across <b>IR Sensor 1</b> then <b>IR Sensor 2</b> on the ESP32-CAM to trigger an entry/exit event and capture a live snapshot!
+                  </p>
+                </div>'''
+            
+            html = f'''<!DOCTYPE html>
+            <html>
+            <head>
+              <title>FlowJeep - Live Camera & Telemetry Monitor</title>
+              <meta http-equiv="refresh" content="2">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <style>
+                * {{ box-sizing: border-box; }}
+                body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; margin: 0; }}
+                .container {{ max-width: 900px; margin: auto; }}
+                .card {{ background: #1e293b; border-radius: 16px; padding: 24px; border: 1px solid #334155; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); }}
+                .badge {{ background: #059669; color: white; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }}
+                .badge::before {{ content: ""; width: 8px; height: 8px; background: #34d399; border-radius: 50%; display: inline-block; }}
+                .stats {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-top: 20px; }}
+                .stat-box {{ background: #0f172a; border-radius: 10px; padding: 14px; border: 1px solid #334155; }}
+                .val {{ font-size: 20px; font-weight: 800; color: #38bdf8; }}
+                .lbl {{ font-size: 12px; color: #94a3b8; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }}
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <div class="card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div>
+                      <h2 style="margin:0; font-size:22px; color:#f8fafc;">🚌 FlowJeep Live Camera Monitor</h2>
+                      <div style="font-size:13px; color:#94a3b8; margin-top:4px;">Vehicle: <b>{JEEPNEY_ID}</b> ({PLATE_NUMBER})</div>
+                    </div>
+                    <span class="badge">4G LTE CONNECTED</span>
+                  </div>
+                  <div class="stats">
+                    <div class="stat-box"><div class="val">{gps_str}</div><div class="lbl">GPS Coordinates</div></div>
+                    <div class="stat-box"><div class="val">{state.get('cam_entry', 0)} in / {state.get('cam_exit', 0)} out</div><div class="lbl">Passenger Total</div></div>
+                    <div class="stat-box"><div class="val">{max(0, state.get('cam_entry', 0) - state.get('cam_exit', 0))} / {MAX_JEEPNEY_CAPACITY}</div><div class="lbl">Occupancy</div></div>
+                  </div>
+                  {img_html}
+                </div>
+              </div>
+            </body>
+            </html>'''
+            self.wfile.write(html.encode("utf-8"))
+            return
+        self.send_error(404)
+
+def start_viewer():
+    try:
+        server = HTTPServer(("0.0.0.0", 8080), CameraViewerHandler)
+        log.info("Live Camera Viewer server ready at http://localhost:8080/")
+        server.serve_forever()
+    except Exception as e:
+        log.warning("Could not start viewer server: %s", e)
+
 def main():
+    threading.Thread(target=start_viewer, daemon=True).start()
+
     global model
     load_state("--reset" in sys.argv)
 

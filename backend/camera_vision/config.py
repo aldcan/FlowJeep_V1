@@ -26,7 +26,7 @@ PERSON_CLASS_ID = 0
 TARGET_CLASSES = [PERSON_CLASS_ID]  # STRICT REQUIREMENT: Only class 0 ('person')
 
 # Configurable minimum confidence threshold for person detection
-PERSON_CONFIDENCE = 0.50
+PERSON_CONFIDENCE = 0.25
 DETECTION_CONFIDENCE = PERSON_CONFIDENCE  # Backward compatibility alias
 
 # Human Geometry & Plausibility Filters (now applied in tracker.py)
