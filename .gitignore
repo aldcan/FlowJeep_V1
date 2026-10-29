@@ -22,3 +22,7 @@ received_photos/
 recieved_photos/
 received_photos.lnk
 tmp/
+
+.venv/
+backup_archives/
+*.mp4

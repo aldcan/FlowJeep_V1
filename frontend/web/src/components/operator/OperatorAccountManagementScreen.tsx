@@ -1244,7 +1244,7 @@ export const OperatorAccountManagementScreen: React.FC = () => {
                           className="w-full text-xs px-2 py-1.5 border border-slate-200 rounded-lg bg-white outline-hidden focus:border-[#800020]"
                         >
                           <option value="AIR7800E">Air7800E 4G LTE</option>
-                          <option value="ESP32">ESP32 Prototype</option>
+                          <option value="ESP32">ESP32-S3 Telematics Unit</option>
                         </select>
                       </div>
                       <div>
@@ -1628,7 +1628,7 @@ export const OperatorAccountManagementScreen: React.FC = () => {
                           className="w-full text-xs px-2 py-1.5 border border-slate-200 rounded-lg bg-white outline-hidden focus:border-[#800020]"
                         >
                           <option value="AIR7800E">Air7800E 4G LTE</option>
-                          <option value="ESP32">ESP32 Prototype</option>
+                          <option value="ESP32">ESP32-S3 Telematics Unit</option>
                         </select>
                       </div>
                       <div>

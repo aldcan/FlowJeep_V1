@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, ChevronRight, MapPin, Navigation, Clock, Users } from 'lucide-react';
 import { StopCheckpoint } from './types';
+import { subscribeLiveTelemetry } from '../../services/databaseService';
+import { LiveTelemetryRecord } from '../../types/database';
 
 interface OperatorLiveTrackingScreenProps {
   routeId?: string;
@@ -8,86 +10,101 @@ interface OperatorLiveTrackingScreenProps {
   onNavigateToPassengerLoad: (routeId: string) => void;
 }
 
-const ROUTE_1_STOPS: StopCheckpoint[] = [
+const ROUTE_NV_STOPS: StopCheckpoint[] = [
   {
-    id: 'stop-baclaran',
-    name: 'Baclaran Terminal',
+    id: 'stop-malinta',
+    name: 'Mavanoda Terminal (Malinta)',
     etaMinutes: 0,
     isPassed: true,
-    passengerCount: 38,
+    passengerCount: 18,
     distanceKm: 0,
-    lat: 14.5342,
-    lng: 120.9984,
+    lat: 14.6933,
+    lng: 120.9670,
   },
   {
-    id: 'stop-edsa-taft',
-    name: 'EDSA / Taft Ave. Station',
+    id: 'stop-maysan',
+    name: 'Jollibee Maysan',
     etaMinutes: 0,
     isPassed: true,
-    passengerCount: 36,
-    distanceKm: 1.2,
-    lat: 14.5378,
-    lng: 121.0014,
+    passengerCount: 19,
+    distanceKm: 1.4,
+    lat: 14.6994,
+    lng: 120.9788,
   },
   {
-    id: 'stop-gil-puyat',
-    name: 'Taft Ave. / Gil Puyat (Buendia)',
+    id: 'stop-paso-de-blas',
+    name: 'Paso de Blas / NLEX',
     etaMinutes: 2,
     isNext: true,
-    passengerCount: 34,
-    distanceKm: 2.5,
-    lat: 14.5547,
-    lng: 120.9972,
+    passengerCount: 16,
+    distanceKm: 3.1,
+    lat: 14.7085,
+    lng: 120.9930,
   },
   {
-    id: 'stop-quirino',
-    name: 'Quirino Ave. / Taft',
-    etaMinutes: 7,
-    passengerCount: 29,
-    distanceKm: 4.1,
-    lat: 14.5702,
-    lng: 120.9918,
+    id: 'stop-bagbaguin',
+    name: 'MYA Furniture / Bagbaguin',
+    etaMinutes: 5,
+    passengerCount: 14,
+    distanceKm: 4.5,
+    lat: 14.7119,
+    lng: 120.9936,
   },
   {
-    id: 'stop-pedro-gil',
-    name: 'Pedro Gil / PGH Station',
-    etaMinutes: 11,
-    passengerCount: 24,
-    distanceKm: 5.3,
-    lat: 14.5779,
-    lng: 120.9897,
-  },
-  {
-    id: 'stop-un-ave',
-    name: 'United Nations Ave.',
-    etaMinutes: 14,
-    passengerCount: 20,
+    id: 'stop-caybiga',
+    name: 'Jollibee Caybiga',
+    etaMinutes: 9,
+    passengerCount: 12,
     distanceKm: 6.2,
-    lat: 14.5828,
-    lng: 120.9846,
+    lat: 14.7195,
+    lng: 121.0100,
   },
   {
-    id: 'stop-monumento',
-    name: 'Monumento Circle Terminal',
-    etaMinutes: 28,
-    passengerCount: 15,
-    distanceKm: 14.8,
-    lat: 14.6544,
-    lng: 120.9839,
+    id: 'stop-novadeci',
+    name: 'NOVADECI Convention Center',
+    etaMinutes: 14,
+    passengerCount: 8,
+    distanceKm: 8.7,
+    lat: 14.7217,
+    lng: 121.0312,
+  },
+  {
+    id: 'stop-novaliches-bayan',
+    name: 'Novaliches Bayan Plaza / Market',
+    etaMinutes: 20,
+    passengerCount: 4,
+    distanceKm: 10.6,
+    lat: 14.7220,
+    lng: 121.0392,
   },
 ];
 
 export const OperatorLiveTrackingScreen: React.FC<OperatorLiveTrackingScreenProps> = ({
-  routeId = 'route-1',
+  routeId = 'route-novaliches-valenzuela',
   onBack,
   onNavigateToPassengerLoad,
 }) => {
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+  const [telemetry, setTelemetry] = useState<LiveTelemetryRecord | null>(null);
+
+  useEffect(() => {
+    const unsub = subscribeLiveTelemetry((records) => {
+      const live = records.find(
+        (r) => r.jeepneyId === 'JEEP-NCR-0482' || r.routeId === routeId || r.routeId === 'route-novaliches-valenzuela'
+      );
+      if (live) setTelemetry(live);
+    });
+    return () => unsub();
+  }, [routeId]);
+
+  const activePax = telemetry?.occupiedSeats ?? 6;
+  const activeCap = telemetry?.capacityPct ?? 27;
+  const isOnline = telemetry?.isOnline ?? true;
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#F8FAFC] text-slate-800 select-none overflow-hidden pb-16 relative">
-      {/* 1. Header with Back Arrow and Title */}
-      <div className="w-full px-4 pt-3.5 pb-2.5 bg-white border-b border-slate-100 flex items-center justify-between shrink-0 z-20 shadow-2xs">
+    <div className="w-full h-full flex flex-col justify-between bg-slate-50 text-slate-800 select-none overflow-hidden relative">
+      {/* 1. Header with Back Arrow & Route Pill */}
+      <div className="w-full px-4 pt-3.5 pb-2.5 bg-white border-b border-slate-100 flex items-center justify-between z-10 shrink-0">
         <div className="flex items-center space-x-3">
           <button
             type="button"
@@ -97,29 +114,24 @@ export const OperatorLiveTrackingScreen: React.FC<OperatorLiveTrackingScreenProp
             <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
           <div>
-            <h1 className="text-base font-bold text-slate-900 leading-tight">Route 1</h1>
+            <div className="flex items-center space-x-2">
+              <h1 className="text-base font-bold text-slate-900 leading-tight">Route NV</h1>
+              <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
+            </div>
             <p className="text-[11px] font-medium text-slate-500 leading-tight">
-              Baclaran – Monumento
+              Novaliches – Valenzuela via Gen. Luis
             </p>
           </div>
         </div>
 
-        {/* Status indicator */}
-        <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-[11px] font-bold">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Active Shift</span>
-        </div>
-      </div>
-
-      {/* 2. Mode Toggle Pills matching mockup: Map (red) vs List */}
-      <div className="w-full px-5 py-2.5 bg-white shrink-0 z-20 flex justify-center">
-        <div className="w-full max-w-xs flex rounded-full bg-slate-100 p-1 border border-slate-200">
+        {/* 2. Mode Toggle Pills: Map (maroon) vs List */}
+        <div className="flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200/60">
           <button
             type="button"
             onClick={() => setViewMode('map')}
-            className={`flex-1 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 cursor-pointer ${
               viewMode === 'map'
-                ? 'bg-[#E31B23] text-white shadow-xs'
+                ? 'bg-[#800020] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -128,9 +140,9 @@ export const OperatorLiveTrackingScreen: React.FC<OperatorLiveTrackingScreenProp
           <button
             type="button"
             onClick={() => setViewMode('list')}
-            className={`flex-1 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 cursor-pointer ${
               viewMode === 'list'
-                ? 'bg-[#E31B23] text-white shadow-xs'
+                ? 'bg-[#800020] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -139,23 +151,22 @@ export const OperatorLiveTrackingScreen: React.FC<OperatorLiveTrackingScreenProp
         </div>
       </div>
 
-      {/* 3. Main Content: Map or List View */}
-      {viewMode === 'map' ? (
-        <div className="relative flex-1 w-full overflow-hidden bg-slate-100">
-          {/* Custom SVG Transit Canvas matching 04_operator_live_tracking.png */}
-          <div className="absolute inset-0 w-full h-full">
+      {/* 3. Main View Area (Map or Checkpoint List) */}
+      <div className="flex-1 w-full relative overflow-hidden bg-slate-100 flex flex-col">
+        {viewMode === 'map' ? (
+          /* Map Visualization View */
+          <div className="w-full h-full relative overflow-hidden flex items-center justify-center">
+            {/* SVG Interactive Transit Map Canvas */}
             <svg
               className="w-full h-full"
-              viewBox="0 0 390 480"
+              viewBox="0 0 380 440"
               preserveAspectRatio="xMidYMid slice"
               xmlns="http://www.w3.org/2000/svg"
             >
               <defs>
-                {/* Background road grid pattern */}
-                <pattern id="streetGrid" width="60" height="60" patternUnits="userSpaceOnUse">
-                  <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#E2E8F0" strokeWidth="1.2" />
-                  <path d="M 0 30 L 60 30" fill="none" stroke="#F1F5F9" strokeWidth="0.8" />
-                  <path d="M 30 0 L 30 60" fill="none" stroke="#F1F5F9" strokeWidth="0.8" />
+                {/* Street grid pattern */}
+                <pattern id="streetGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#E2E8F0" strokeWidth="1" />
                 </pattern>
                 {/* Diagonal secondary avenues */}
                 <pattern id="diagonalStreets" width="100" height="100" patternUnits="userSpaceOnUse">
@@ -175,51 +186,42 @@ export const OperatorLiveTrackingScreen: React.FC<OperatorLiveTrackingScreenProp
               <rect width="100%" height="100%" fill="url(#streetGrid)" />
               <rect width="100%" height="100%" fill="url(#diagonalStreets)" opacity="0.6" />
 
-              {/* Route 1 Crimson Polyline Corridor (Matching screenshot trajectory) */}
+              {/* Route NV Maroon Polyline Corridor */}
               <path
-                d="M 105 385 L 125 330 L 110 270 L 140 230 L 195 210 L 250 170 L 290 125 L 320 85"
+                d="M 60 380 L 110 320 L 160 250 L 210 200 L 260 150 L 310 100 L 350 60"
                 fill="none"
-                stroke="#E31B23"
+                stroke="#800020"
                 strokeWidth="5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
               {/* Route halo */}
               <path
-                d="M 105 385 L 125 330 L 110 270 L 140 230 L 195 210 L 250 170 L 290 125 L 320 85"
+                d="M 60 380 L 110 320 L 160 250 L 210 200 L 260 150 L 310 100 L 350 60"
                 fill="none"
-                stroke="#E31B23"
+                stroke="#800020"
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeOpacity="0.2"
               />
 
-              {/* Intermediate Stop 1 (Baclaran - South) */}
-              <circle cx="105" cy="385" r="4" fill="#E31B23" />
-              <g transform="translate(85, 345)">
-                <circle cx="18" cy="18" r="16" fill="#E31B23" />
-                <circle cx="18" cy="18" r="14" fill="#E31B23" stroke="white" strokeWidth="2" />
-                {/* Jeepney symbol inside pin */}
-                <path d="M12 15h12v5h-12z" fill="white" />
-                <circle cx="14" cy="21" r="1.5" fill="white" />
-                <circle cx="22" cy="21" r="1.5" fill="white" />
-              </g>
+              {/* Checkpoint 1 (Malinta Terminal) */}
+              <circle cx="60" cy="380" r="5" fill="#800020" stroke="white" strokeWidth="1.5" />
+              <text x="70" y="385" fontSize="9" fontWeight="bold" fill="#475569">Malinta</text>
 
-              {/* Intermediate Stop 2 (EDSA / Taft) */}
-              <circle cx="125" cy="330" r="3.5" fill="#E31B23" />
-              <g transform="translate(100, 260)">
-                <circle cx="18" cy="18" r="16" fill="#E31B23" />
-                <circle cx="18" cy="18" r="14" fill="#E31B23" stroke="white" strokeWidth="2" />
-                <path d="M12 15h12v5h-12z" fill="white" />
-                <circle cx="14" cy="21" r="1.5" fill="white" />
-                <circle cx="22" cy="21" r="1.5" fill="white" />
-              </g>
+              {/* Checkpoint 2 (Maysan) */}
+              <circle cx="110" cy="320" r="4" fill="#800020" stroke="white" strokeWidth="1.5" />
+              <text x="120" y="324" fontSize="8" fontWeight="bold" fill="#64748B">Maysan</text>
 
-              {/* OPERATOR'S CURRENT VEHICLE: Pulsing Blue Marker (at Gil Puyat intersection) */}
-              <g transform="translate(195, 210)">
+              {/* Checkpoint 3 (Paso de Blas) */}
+              <circle cx="160" cy="250" r="4" fill="#800020" stroke="white" strokeWidth="1.5" />
+              <text x="170" y="254" fontSize="8" fontWeight="bold" fill="#64748B">Paso de Blas</text>
+
+              {/* ACTIVE VEHICLE: JEEP-NCR-0482 at Gen Luis / Bagbaguin */}
+              <g transform="translate(210, 200)">
                 {/* Outer pulsing ring */}
-                <circle cx="0" cy="0" r="18" fill="#3B82F6" fillOpacity="0.25">
+                <circle cx="0" cy="0" r="18" fill="#800020" fillOpacity="0.25">
                   <animate attributeName="r" values="14;24;14" dur="2s" repeatCount="indefinite" />
                   <animate
                     attributeName="fill-opacity"
@@ -228,150 +230,137 @@ export const OperatorLiveTrackingScreen: React.FC<OperatorLiveTrackingScreenProp
                     repeatCount="indefinite"
                   />
                 </circle>
-                {/* Outer solid blue circle with white border */}
-                <circle cx="0" cy="0" r="12" fill="#0288D1" stroke="white" strokeWidth="3" />
+                {/* Outer solid maroon circle with white border */}
+                <circle cx="0" cy="0" r="12" fill="#800020" stroke="white" strokeWidth="3" />
                 {/* Center dot */}
-                <circle cx="0" cy="0" r="5" fill="white" />
+                <circle cx="0" cy="0" r="4.5" fill="white" />
               </g>
 
-              {/* Peer Vehicle 1 (Ahead on Quirino) */}
-              <g transform="translate(260, 160)">
-                <circle cx="18" cy="18" r="18" fill="#E31B23" fillOpacity="0.15" />
-                <circle cx="18" cy="18" r="15" fill="#E31B23" stroke="white" strokeWidth="2" />
-                <path d="M11 14h14v5h-14z" fill="white" />
-                <circle cx="14" cy="20" r="1.5" fill="white" />
-                <circle cx="22" cy="20" r="1.5" fill="white" />
-              </g>
+              {/* Checkpoint 5 (Caybiga) */}
+              <circle cx="260" cy="150" r="4" fill="#800020" stroke="white" strokeWidth="1.5" />
+              <text x="270" y="154" fontSize="8" fontWeight="bold" fill="#64748B">Caybiga</text>
 
-              {/* Peer Vehicle 2 (Ahead near Monumento) */}
-              <g transform="translate(305, 95)">
-                <circle cx="16" cy="16" r="16" fill="#E31B23" fillOpacity="0.15" />
-                <circle cx="16" cy="16" r="13" fill="#E31B23" stroke="white" strokeWidth="2" />
-                <path d="M10 13h12v4h-12z" fill="white" />
-              </g>
+              {/* Checkpoint 6 (NOVADECI) */}
+              <circle cx="310" cy="100" r="4" fill="#800020" stroke="white" strokeWidth="1.5" />
+              <text x="245" y="95" fontSize="8" fontWeight="bold" fill="#64748B">NOVADECI</text>
+
+              {/* Checkpoint 7 (Novaliches Bayan Plaza) */}
+              <circle cx="350" cy="60" r="5" fill="#800020" stroke="white" strokeWidth="1.5" />
+              <text x="260" y="58" fontSize="9" fontWeight="bold" fill="#475569">Novaliches Bayan</text>
 
               {/* Compass / Location Indicator on Top Right */}
-              <g transform="translate(340, 20)">
-                <circle cx="16" cy="16" r="16" fill="white" stroke="#CBD5E1" strokeWidth="1" />
-                <polygon points="16,8 20,20 16,17 12,20" fill="#E31B23" />
-                <polygon points="16,24 20,20 16,17 12,20" fill="#94A3B8" />
+              <g transform="translate(340, 15)">
+                <circle cx="16" cy="16" r="14" fill="white" stroke="#CBD5E1" strokeWidth="1" />
+                <polygon points="16,8 19,18 16,16 13,18" fill="#800020" />
+                <polygon points="16,24 19,18 16,16 13,18" fill="#94A3B8" />
               </g>
             </svg>
           </div>
+        ) : (
+          /* Checkpoint List Mode View */
+          <div className="w-full h-full p-4 overflow-y-auto no-scrollbar space-y-2.5">
+            <div className="flex items-center justify-between pb-1">
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Corridor Checkpoints (West to East)
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500">
+                {ROUTE_NV_STOPS.length} Waypoints
+              </span>
+            </div>
 
-          {/* 4. Bottom Floating Card matching mockup */}
-          <div className="absolute bottom-3 left-4 right-4 z-30">
-            <button
-              type="button"
-              onClick={() => onNavigateToPassengerLoad(routeId)}
-              className="w-full bg-white rounded-2xl p-4 border border-slate-200/90 shadow-lg text-left cursor-pointer transition-all hover:border-slate-300 group"
-            >
-              {/* Next Stop Row */}
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Next Stop
-                  </p>
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#E31B23] transition-colors mt-0.5">
-                    Taft Ave. / Gil Puyat
-                  </h3>
-                </div>
-                <div className="flex items-center space-x-1 text-slate-500 group-hover:text-[#E31B23] transition-colors">
-                  <span className="text-xs font-bold text-slate-700">2 min</span>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </div>
-              </div>
-
-              {/* Passenger Load Bar Indicator (85%) */}
-              <div className="pt-3">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-slate-800">Passenger Load</span>
-                  <span className="text-xs font-extrabold text-[#E31B23] px-2 py-0.5 rounded-full bg-red-50">
-                    85%
-                  </span>
-                </div>
-                {/* Red Fill Progress Bar */}
-                <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5">
+            {ROUTE_NV_STOPS.map((stop, index) => (
+              <div
+                key={stop.id}
+                className={`p-3.5 rounded-2xl border transition-all duration-200 flex items-center justify-between ${
+                  stop.isNext
+                    ? 'bg-amber-50/70 border-amber-200/80 shadow-xs'
+                    : stop.isPassed
+                    ? 'bg-white border-slate-100 opacity-80'
+                    : 'bg-white border-slate-100'
+                }`}
+              >
+                <div className="flex items-center space-x-3">
                   <div
-                    className="h-full bg-[#E31B23] rounded-full transition-all duration-500"
-                    style={{ width: '85%' }}
-                  />
-                </div>
-              </div>
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* List Mode: Stop-by-Stop Corridor Breakdown */
-        <div className="flex-1 w-full overflow-y-auto no-scrollbar px-4 py-3 space-y-2.5">
-          <div className="flex items-center justify-between px-1 mb-1">
-            <span className="text-xs font-bold text-slate-700">Corridor Checkpoints</span>
-            <span className="text-[11px] font-medium text-slate-400">7 Stops • 14.8 km</span>
-          </div>
-
-          {ROUTE_1_STOPS.map((stop, idx) => (
-            <div
-              key={stop.id}
-              className={`p-3.5 rounded-2xl border transition-all ${
-                stop.isNext
-                  ? 'bg-white border-[#E31B23] shadow-xs'
-                  : stop.isPassed
-                    ? 'bg-slate-50 border-slate-200 text-slate-500'
-                    : 'bg-white border-slate-200/80 text-slate-800 shadow-2xs'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2.5">
-                  <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
+                    className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
                       stop.isNext
-                        ? 'bg-[#E31B23] text-white shadow-2xs'
+                        ? 'bg-[#800020] text-white shadow-xs'
                         : stop.isPassed
-                          ? 'bg-slate-200 text-slate-600'
-                          : 'bg-slate-100 text-slate-700'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {idx + 1}
+                    {index + 1}
                   </div>
                   <div>
-                    <div className="flex items-center space-x-1.5">
-                      <p
-                        className={`text-xs font-bold ${
-                          stop.isNext ? 'text-[#E31B23]' : 'text-slate-900'
-                        }`}
-                      >
-                        {stop.name}
-                      </p>
-                      {stop.isNext && (
-                        <span className="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase bg-red-100 text-[#E31B23]">
-                          Next Stop
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      {stop.distanceKm} km from terminal
+                    <h3 className="text-xs font-bold text-slate-900">{stop.name}</h3>
+                    <p className="text-[11px] text-slate-500">
+                      {stop.distanceKm} km • {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)}
                     </p>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <span
-                    className={`text-xs font-bold ${
-                      stop.isNext ? 'text-[#E31B23]' : 'text-slate-700'
-                    }`}
-                  >
-                    {stop.isPassed ? 'Passed' : `~${stop.etaMinutes} min`}
-                  </span>
-                  <div className="flex items-center space-x-1 text-[11px] text-slate-400 justify-end mt-0.5">
-                    <Users className="w-3 h-3" />
-                    <span>{stop.passengerCount}/40</span>
+                  <div className="text-xs font-bold text-slate-800">
+                    {stop.etaMinutes === 0 ? 'Passed' : `~${stop.etaMinutes} min`}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {stop.isNext ? 'Next Stop' : stop.isPassed ? 'Cleared' : 'Approaching'}
                   </div>
                 </div>
               </div>
+            ))}
+          </div>
+        )}
+
+        {/* 4. Bottom Floating Card matching mockup design */}
+        <div className="absolute bottom-3 inset-x-3 z-20">
+          <div className="bg-white rounded-2xl p-4 shadow-lg border border-slate-100/80 flex flex-col space-y-3">
+            {/* Top row: Unit badge, Plate number, Load Indicator */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-[#800020]">
+                  <Navigation className="w-5 h-5 fill-current stroke-none" />
+                </div>
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <span className="text-xs font-extrabold text-slate-900">JEEP-NCR-0482</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 font-bold text-slate-600">
+                      NDL-8421
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Modern Isuzu QKR Euro-4 • 22 Seats
+                  </p>
+                </div>
+              </div>
+
+              {/* Real-time Occupancy Indicator */}
+              <button
+                type="button"
+                onClick={() => onNavigateToPassengerLoad(routeId)}
+                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 text-[#800020]" />
+                <span className="text-xs font-bold text-slate-900">{activePax}/22 Pax</span>
+                <span className="text-[10px] font-bold text-slate-500">({activeCap}%)</span>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              </button>
             </div>
-          ))}
+
+            {/* Bottom info row: Next stop ETA & Status */}
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+              <div className="flex items-center space-x-1 text-slate-600">
+                <MapPin className="w-3.5 h-3.5 text-[#800020]" />
+                <span>Next: <strong>Paso de Blas / NLEX</strong></span>
+              </div>
+              <div className="flex items-center space-x-1 font-bold text-slate-800">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <span>ETA ~2 mins</span>
+              </div>
+            </div>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 };

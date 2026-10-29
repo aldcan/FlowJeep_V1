@@ -31,6 +31,8 @@ interface WaitingScreenProps {
   activeFleet?: ModernJeepneyVehicle[];
   userCoords?: { lat: number; lng: number } | null;
   onRequestGps?: () => void;
+  signaledVehicleIds?: Set<string>;
+  onToggleSignal?: (vehicleId: string, vehiclePlate?: string) => void;
 }
 
 export const WaitingScreen: React.FC<WaitingScreenProps> = ({
@@ -45,63 +47,28 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({
   activeFleet = [],
   userCoords,
   onRequestGps,
+  signaledVehicleIds,
+  onToggleSignal,
 }) => {
   // Track which vehicles the passenger has signaled/notified
-  const [signaledVehicleIds, setSignaledVehicleIds] = useState<Set<string>>(new Set());
+  const [internalSignaledIds, setInternalSignaledIds] = useState<Set<string>>(new Set());
+  const effectiveSignaledIds = signaledVehicleIds !== undefined ? signaledVehicleIds : internalSignaledIds;
+
+  const handleToggleSignal = (vehicleId: string, vehiclePlate?: string) => {
+    if (onToggleSignal) {
+      onToggleSignal(vehicleId, vehiclePlate);
+      return;
+    }
+    setInternalSignaledIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(vehicleId)) next.delete(vehicleId);
+      else next.add(vehicleId);
+      return next;
+    });
+  };
   const activePingIdRef = useRef<string | null>(null);
 
   const effectivePickup = pickupCoords || userCoords;
-
-  // Publish waiting commuter ping to Firebase RTDB while broadcasting on this screen
-  useEffect(() => {
-    if (effectivePickup) {
-      let isMounted = true;
-      let rawUser: string | null = null;
-      try {
-        rawUser = localStorage.getItem('flowjeep_user');
-      } catch {
-        // ignore
-      }
-      const parsedUser = rawUser ? JSON.parse(rawUser) : null;
-
-      submitWaitingPing({
-        userId: parsedUser?.uid || 'guest',
-        isGuest: !parsedUser || !!parsedUser.isGuest,
-        routeId: 'route-1',
-        pickupCoords: {
-          lat: effectivePickup.lat,
-          lng: effectivePickup.lng,
-        },
-        destinationCoords: destinationCoords
-          ? { lat: destinationCoords.lat, lng: destinationCoords.lng }
-          : undefined,
-        pickupStopName: pickupStopName || 'Current Location',
-        destinationName: destinationName || undefined,
-        status: 'waiting',
-      })
-        .then((pingId) => {
-          if (isMounted) {
-            activePingIdRef.current = pingId;
-          }
-        })
-        .catch(() => {});
-
-      return () => {
-        isMounted = false;
-        if (activePingIdRef.current) {
-          cancelWaitingPing(activePingIdRef.current).catch(() => {});
-          activePingIdRef.current = null;
-        }
-      };
-    }
-  }, [
-    effectivePickup?.lat,
-    effectivePickup?.lng,
-    destinationCoords?.lat,
-    destinationCoords?.lng,
-    pickupStopName,
-    destinationName,
-  ]);
 
   // Filter vehicles covering the journey, or fall back to active fleet units from Firebase
   const journeyUnits = effectivePickup
@@ -126,17 +93,7 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({
         };
       });
 
-  const handleToggleSignal = (vehicleId: string) => {
-    setSignaledVehicleIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(vehicleId)) {
-        next.delete(vehicleId);
-      } else {
-        next.add(vehicleId);
-      }
-      return next;
-    });
-  };
+
 
   return (
     <div className="relative z-20 flex-1 w-full overflow-hidden flex flex-col bg-slate-50">
@@ -225,7 +182,7 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({
           {matchingUnits.length > 0 ? (
             <div className="space-y-3">
               {matchingUnits.map(({ vehicle, route, etaMinutes, distanceToPickupKm }) => {
-                const isSignaled = signaledVehicleIds.has(vehicle.id);
+                const isSignaled = effectiveSignaledIds.has(vehicle.id);
                 const availableSeats = Math.max(0, vehicle.totalSeats - vehicle.occupiedSeats);
                 const isFull = availableSeats === 0;
                 const distanceText =
@@ -320,17 +277,17 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({
                     <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center space-x-2">
                       <button
                         type="button"
-                        onClick={() => handleToggleSignal(vehicle.id)}
+                        onClick={() => handleToggleSignal(vehicle.id, vehicle.plateNumber)}
                         className={`flex-1 flex items-center justify-center space-x-1.5 py-2.5 px-3 rounded-2xl text-[12px] font-bold transition-all cursor-pointer shadow-sm ${
                           isSignaled
-                            ? 'bg-[#800020] hover:bg-[#6b001a] text-white'
+                            ? 'bg-gradient-to-r from-[#800020] via-rose-700 to-[#800020] border-2 border-rose-300 ring-4 ring-rose-500/20 text-white animate-pulse'
                             : 'bg-slate-900 hover:bg-slate-800 text-white'
                         }`}
                       >
                         {isSignaled ? (
                           <>
-                            <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                            <span>Driver Signaled ✓</span>
+                            <Radio className="w-3.5 h-3.5 text-white animate-ping" />
+                            <span>Pinging Driver... (( • ))</span>
                           </>
                         ) : (
                           <>

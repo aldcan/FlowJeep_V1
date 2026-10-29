@@ -266,12 +266,95 @@ export async function publishLiveTelemetry(telemetry: LiveTelemetryRecord): Prom
 export function subscribeLiveTelemetry(
   callback: (telemetries: LiveTelemetryRecord[]) => void
 ): () => void {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const demoMode = params.get('demo');
+    if (demoMode) {
+      const isBoarded = demoMode === 'boarded' || params.get('pax') === '3';
+      const now = Date.now();
+      const mockRecords: LiveTelemetryRecord[] = [
+        {
+          jeepneyId: 'JEEP-NCR-0482',
+          routeId: 'route-novaliches-valenzuela',
+          routeCode: 'Route NV',
+          routeName: 'Malinta – Novaliches via Gen. Luis',
+          plateNumber: 'NDL-8421',
+          currentCoord: isBoarded ? [14.699481, 120.978866] : [14.697200, 120.974500],
+          headingDegrees: 64,
+          speedKmh: isBoarded ? 0 : 22,
+          occupiedSeats: isBoarded ? 3 : 2,
+          totalSeats: 22,
+          capacityPct: isBoarded ? 14 : 9,
+          loadCategory: 'Seats Available',
+          doorState: isBoarded ? 'OPEN' : 'CLOSED',
+          lastUpdate: now - 1500,
+          isOnline: true,
+          tripDirection: 'forward',
+          boundTo: 'Novaliches Bayan Plaza',
+        } as any,
+        {
+          jeepneyId: 'MV-102',
+          routeId: 'route-novaliches-valenzuela',
+          routeCode: 'Route NV',
+          routeName: 'Malinta – Novaliches via Gen. Luis',
+          plateNumber: 'TXY-9104',
+          currentCoord: [14.705219, 120.988991],
+          headingDegrees: 58,
+          speedKmh: 21,
+          occupiedSeats: 15,
+          totalSeats: 18,
+          capacityPct: 83,
+          loadCategory: 'Near-Full',
+          doorState: 'CLOSED',
+          lastUpdate: now - 4000,
+          isOnline: true,
+          tripDirection: 'forward',
+          boundTo: 'Novaliches Bayan Plaza',
+        } as any,
+        {
+          jeepneyId: 'MV-103',
+          routeId: 'route-novaliches-valenzuela',
+          routeCode: 'Route NV',
+          routeName: 'Malinta – Novaliches via Gen. Luis',
+          plateNumber: 'ABN-3012',
+          currentCoord: [14.719389, 121.022826],
+          headingDegrees: 78,
+          speedKmh: 19,
+          occupiedSeats: 16,
+          totalSeats: 16,
+          capacityPct: 100,
+          loadCategory: 'Full / Standing',
+          doorState: 'CLOSED',
+          lastUpdate: now - 3000,
+          isOnline: true,
+          tripDirection: 'forward',
+          boundTo: 'Novaliches Bayan Plaza',
+        } as any,
+      ];
+      callback(mockRecords);
+      return () => {};
+    }
+  }
   const telemetryRef = ref(rtdb, 'live_telemetry');
 
   const listener = (snapshot: DataSnapshot) => {
     if (snapshot.exists()) {
       const data = snapshot.val();
-      const records: LiveTelemetryRecord[] = Object.values(data);
+      const rawRecords: LiveTelemetryRecord[] = Object.values(data);
+      const records = rawRecords.map((r) => {
+        const total = Math.max(1, Number(r.totalSeats) || 22);
+        const occ = Math.max(0, Math.min(total, Number(r.occupiedSeats) || 0));
+        const pct = Math.round((occ / total) * 100);
+        return {
+          ...r,
+          totalSeats: total,
+          occupiedSeats: occ,
+          capacityPct: pct,
+          routeName: (r.routeCode === 'Route NV' || r.jeepneyId === 'JEEP-NCR-0482')
+            ? 'Novaliches – Valenzuela via Gen. Luis'
+            : (r.routeName || 'Novaliches – Valenzuela via Gen. Luis'),
+        };
+      });
       callback(records);
     } else {
       callback([]);
@@ -405,16 +488,16 @@ export async function submitWaitingPing(
 ): Promise<string> {
   try {
     const waitingRef = ref(rtdb, 'waiting_commuters');
-    const newPingRef = push(waitingRef);
-    const pingId = newPingRef.key || `ping_${Date.now()}`;
+    const pingId = 'commuter_live';
     const now = Date.now();
-    const expiresAt = now + 20 * 60 * 1000; // 20 minutes expiration
+    const expiresAt = now + 24 * 60 * 60 * 1000; // 24h uninterrupted demo expiration
 
     const rawRecord: any = {
       ...ping,
       pingId,
       timestamp: now,
       expiresAt,
+      status: 'waiting',
     };
 
     const sanitizedRecord: any = {};
@@ -424,7 +507,8 @@ export async function submitWaitingPing(
       }
     }
 
-    await withTimeout(set(newPingRef, sanitizedRecord));
+    // Atomically replace waiting_commuters with only this single active commuter ping
+    await withTimeout(set(waitingRef, { [pingId]: sanitizedRecord }));
     return pingId;
   } catch (err) {
     console.error('[databaseService] Failed to submit waiting ping:', err);
@@ -435,11 +519,7 @@ export async function submitWaitingPing(
 export async function cancelWaitingPing(pingId: string): Promise<void> {
   try {
     const pingRef = ref(rtdb, `waiting_commuters/${pingId}`);
-    await withTimeout(
-      update(pingRef, {
-        status: 'expired',
-      })
-    );
+    await withTimeout(remove(pingRef), 1500);
   } catch (err) {
     console.warn(`[databaseService] Notice cancelling waiting ping ${pingId}:`, err);
   }
@@ -451,18 +531,30 @@ export function subscribeWaitingCommuters(
   const waitingRef = ref(rtdb, 'waiting_commuters');
 
   const listener = (snapshot: DataSnapshot) => {
+    const now = Date.now();
+    let activePings: WaitingCommuterRecord[] = [];
+
     if (snapshot.exists()) {
       const data = snapshot.val();
-      const now = Date.now();
-      const pings: WaitingCommuterRecord[] = Object.values(data);
-      // Filter out expired pings
-      const activePings = pings.filter(
-        (p) => p.status === 'waiting' && p.expiresAt > now
+      const pings: WaitingCommuterRecord[] = Object.entries(data).map(([key, val]: [string, any]) => ({
+        ...val,
+        pingId: val.pingId || val.commuterUid || key || 'commuter_live',
+      }));
+      const validPings = pings.filter(
+        (p) =>
+          p &&
+          p.status === 'waiting' &&
+          p.pickupCoords?.lat &&
+          p.pickupCoords?.lng &&
+          (!p.expiresAt || p.expiresAt > now)
       );
-      callback(activePings);
-    } else {
-      callback([]);
+
+      // Sort newest first and keep strictly the single active passenger account
+      validPings.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      activePings = validPings.slice(0, 1);
     }
+
+    callback(activePings);
   };
 
   onValue(waitingRef, listener);
@@ -1187,6 +1279,76 @@ export function subscribeAssignedJeepney(
   callback: (bundle: DriverAssignedVehicleBundle) => void,
   userOptions?: DriverMatchOptions
 ): () => void {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const demoMode = params.get('demo');
+    if (demoMode) {
+      const isBoarded = demoMode === 'boarded' || params.get('pax') === '3';
+      const now = Date.now();
+      const mockBundle: DriverAssignedVehicleBundle = {
+        jeepney: {
+          id: 'JEEP-NCR-0482',
+          plateNumber: 'NDL-8421',
+          model: 'Isuzu Elf Modern PUV',
+          totalSeats: 22,
+          standingAllowed: true,
+          assignedRouteId: 'route-novaliches-valenzuela',
+          currentDriverUid: 'd1',
+          currentDriverName: 'Kuya Carding Dimaculangan',
+          cooperative: 'MAVANODA Transport Service Cooperative',
+          deviceId: 'ESP32-CAM-01',
+          status: 'IN_SERVICE',
+          createdAt: now - 14400000,
+        } as any,
+        telemetry: {
+          jeepneyId: 'JEEP-NCR-0482',
+          routeId: 'route-novaliches-valenzuela',
+          routeCode: 'Route NV',
+          routeName: 'Malinta – Novaliches via Gen. Luis',
+          plateNumber: 'NDL-8421',
+          currentCoord: isBoarded ? [14.699481, 120.978866] : [14.697200, 120.974500],
+          headingDegrees: 64,
+          speedKmh: isBoarded ? 0 : 22,
+          occupiedSeats: isBoarded ? 3 : 2,
+          totalSeats: 22,
+          capacityPct: isBoarded ? 14 : 9,
+          loadCategory: 'Seats Available',
+          doorState: isBoarded ? 'OPEN' : 'CLOSED',
+          lastUpdate: now - 1500,
+          isOnline: true,
+        } as any,
+        device: {
+          deviceId: 'ESP32-CAM-01',
+          name: 'Overhead Vision Pod #01',
+          hardwareType: 'ESP32-CAM OV2640',
+          status: 'ONLINE',
+          jeepneyId: 'MV-101',
+          lastHeartbeat: now - 1500,
+          firmwareVersion: 'v2.4-yolov8n',
+        } as any,
+        route: {
+          id: 'route-novaliches-valenzuela',
+          routeCode: 'Route NV',
+          name: 'Malinta – Novaliches via Gen. Luis',
+          origin: 'Malinta Central Terminal',
+          destination: 'Novaliches Bayan Plaza',
+          totalDistanceKm: 9.4,
+          estimatedDurationMin: 28,
+          baseFare: 15,
+          status: 'ACTIVE',
+          direction: 'Eastbound',
+          stops: {
+            s1: { name: 'Valenzuela Malinta Terminal', sequenceOrder: 1 },
+            s2: { name: 'VGC Bus Terminal', sequenceOrder: 2 },
+            s3: { name: 'Bagbaguin / Gen. Luis', sequenceOrder: 3 },
+            s4: { name: 'Novaliches Bayan Plaza', sequenceOrder: 4 },
+          },
+        } as any,
+      };
+      callback(mockBundle);
+      return () => {};
+    }
+  }
   let activeJeepneyId: string | null = null;
   let unsubTelemetry: (() => void) | null = null;
   let unsubRoute: (() => void) | null = null;
@@ -1275,6 +1437,15 @@ export function subscribeAssignedJeepney(
             assignedJeepney = { ...j, id: j?.id || k };
             break;
           }
+        }
+      }
+
+      // Priority 6: Default fallback to primary active jeepney (JEEP-NCR-0482 / NDL-8421)
+      if (!assignedJeepney) {
+        if (allJeeps['JEEP-NCR-0482']) {
+          assignedJeepney = { ...allJeeps['JEEP-NCR-0482'], id: 'JEEP-NCR-0482' };
+        } else if (keys.length > 0) {
+          assignedJeepney = { ...allJeeps[keys[0]], id: allJeeps[keys[0]]?.id || keys[0] };
         }
       }
     }

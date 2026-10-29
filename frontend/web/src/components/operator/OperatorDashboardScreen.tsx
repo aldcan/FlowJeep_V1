@@ -21,7 +21,7 @@ export const OperatorDashboardScreen: React.FC<OperatorDashboardScreenProps> = (
         if (tab === 'profile') {
           onNavigateToSettings();
         } else if (tab === 'routes') {
-          onNavigateToTracking('route-1');
+          onNavigateToTracking('route-novaliches-valenzuela');
         }
       }}
     />

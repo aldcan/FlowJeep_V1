@@ -27,9 +27,9 @@ export const OperatorInterface: React.FC<OperatorInterfaceProps> = ({ user, onLo
   const [activeSubView, setActiveSubView] = useState<OperatorSubView>(initialSubView || 'none');
   const [selectedJeepneyId, setSelectedJeepneyId] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<{ id: string; code: string; name: string }>({
-    id: 'route-1',
-    code: 'Route 1',
-    name: 'Baclaran – Monumento',
+    id: 'route-novaliches-valenzuela',
+    code: 'Route NV',
+    name: 'Novaliches – Valenzuela via Gen. Luis',
   });
   const [showSplash, setShowSplash] = useState(initialShowSplash || false);
 
@@ -39,7 +39,7 @@ export const OperatorInterface: React.FC<OperatorInterfaceProps> = ({ user, onLo
     } else if (routeId === 'route-3') {
       setSelectedRoute({ id: 'route-3', code: 'Route 3', name: 'Cubao – Guadalupe' });
     } else {
-      setSelectedRoute({ id: 'route-1', code: 'Route 1', name: 'Baclaran – Monumento' });
+      setSelectedRoute({ id: 'route-novaliches-valenzuela', code: 'Route NV', name: 'Novaliches – Valenzuela via Gen. Luis' });
     }
     setActiveTab('map');
   };

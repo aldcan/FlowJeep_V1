@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -25,6 +25,36 @@ import {
 } from '../../services/databaseService';
 import { JeepneyRecord, LiveTelemetryRecord, RouteRecord, WaitingCommuterRecord } from '../../types/database';
 import { PRIMARY_JEEPNEY_CORRIDORS } from '../../utils/jeepneyCorridors';
+import { ROUTE_NV_ROAD_PATH } from '../../utils/routeNvPath';
+import { fetchRoadApproachRoute } from '../../utils/roadRoutingService';
+
+// Authentic Philippine Traditional Modern Jeepney Vector Icon
+const traditionalJeepIconSvg = `
+  <svg viewBox="0 0 44 40" width="36" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="22" cy="37" rx="16" ry="2.5" fill="#000000" fill-opacity="0.28" />
+    <rect x="5" y="27" width="5.5" height="10" rx="2" fill="#1E293B" />
+    <rect x="33.5" y="27" width="5.5" height="10" rx="2" fill="#1E293B" />
+    <path d="M7 17C7 15 8.5 13.5 10.5 13.5H33.5C35.5 13.5 37 15 37 17V29C37 30 36 31 35 31H9C8 31 7 30 7 29V17Z" fill="#800020" />
+    <path d="M5 11C5 9.5 7 8.5 9 8.5H35C37 8.5 39 9.5 39 11V14.5H5V11Z" fill="#E2E8F0" stroke="#94A3B8" stroke-width="0.8" />
+    <path d="M8 8.5C8 7 10 6 12 6H32C34 6 36 7 36 8.5H8Z" fill="#800020" />
+    <circle cx="22" cy="4.5" r="1.5" fill="#F59E0B" />
+    <path d="M21.5 6V4.5H22.5V6H21.5Z" fill="#D97706" />
+    <path d="M4.5 13.5H39.5L37.5 16H6.5L4.5 13.5Z" fill="#CBD5E1" stroke="#64748B" stroke-width="0.6" />
+    <rect x="9.5" y="15.5" width="11" height="7.5" rx="1.2" fill="#38BDF8" fill-opacity="0.85" stroke="#334155" stroke-width="0.8" />
+    <rect x="23.5" y="15.5" width="11" height="7.5" rx="1.2" fill="#38BDF8" fill-opacity="0.85" stroke="#334155" stroke-width="0.8" />
+    <path d="M11 16.5L16 16.5L13 22H11V16.5Z" fill="white" fill-opacity="0.45" />
+    <path d="M25 16.5L30 16.5L27 22H25V16.5Z" fill="white" fill-opacity="0.45" />
+    <path d="M10.5 23H33.5V29C33.5 30 32.5 30.5 31.5 30.5H12.5C11.5 30.5 10.5 30 10.5 29V23Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="0.8" />
+    <line x1="16.5" y1="24.5" x2="16.5" y2="29" stroke="#64748B" stroke-width="1.2" stroke-linecap="round" />
+    <line x1="22" y1="24.5" x2="22" y2="29" stroke="#64748B" stroke-width="1.5" stroke-linecap="round" />
+    <line x1="27.5" y1="24.5" x2="27.5" y2="29" stroke="#64748B" stroke-width="1.2" stroke-linecap="round" />
+    <circle cx="8.5" cy="25" r="2.5" fill="#FEF08A" stroke="#CBD5E1" stroke-width="0.9" />
+    <circle cx="35.5" cy="25" r="2.5" fill="#FEF08A" stroke="#CBD5E1" stroke-width="0.9" />
+    <circle cx="6.5" cy="22.5" r="1.3" fill="#F59E0B" />
+    <circle cx="37.5" cy="22.5" r="1.3" fill="#F59E0B" />
+    <rect x="6" y="30" width="32" height="3" rx="1.5" fill="#E2E8F0" stroke="#64748B" stroke-width="0.9" />
+  </svg>
+`;
 
 interface OperatorMapScreenProps {
   initialJeepneyId?: string | null;
@@ -82,8 +112,8 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
   const [waitingCommuters, setWaitingCommuters] = useState<WaitingCommuterRecord[]>([]);
 
   // Selected Jeepney / Active Corridor State
-  const [selectedJeepneyId, setSelectedJeepneyId] = useState<string | null>(initialJeepneyId || null);
-  const [selectedRouteId, setSelectedRouteId] = useState<string>(initialRouteId || 'route-1');
+  const [selectedJeepneyId, setSelectedJeepneyId] = useState<string | null>(initialJeepneyId || 'JEEP-NCR-0482');
+  const [selectedRouteId, setSelectedRouteId] = useState<string>(initialRouteId || 'route-novaliches-valenzuela');
 
   // Interactive UI State
   const [isDrawerMinimized, setIsDrawerMinimized] = useState(false);
@@ -191,11 +221,11 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) return;
 
-    const initialCenter: [number, number] = [14.56, 120.995];
+    const initialCenter: [number, number] = [14.699481, 120.978866]; // Route NV corridor
 
     const map = L.map(mapContainerRef.current, {
       center: initialCenter,
-      zoom: 14,
+      zoom: 15,
       zoomControl: false,
       attributionControl: true,
     });
@@ -217,30 +247,118 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
+      jeepMarkersRef.current.clear();
+      commuterMarkersRef.current.clear();
+      corridorLayerRef.current = null;
     };
   }, []);
 
-  // Update Route Corridor Polyline (Maroon #800020)
+  // Smooth Auto-Follow Tracked Vehicle (in lockstep with live telemetry)
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map) return;
+    if (!map || !selectedJeepneyId) return;
+    const tel = telemetries[selectedJeepneyId];
+    if (
+      tel?.currentCoord &&
+      Array.isArray(tel.currentCoord) &&
+      tel.currentCoord.length === 2 &&
+      typeof tel.currentCoord[0] === 'number' &&
+      !isNaN(tel.currentCoord[0]) &&
+      typeof tel.currentCoord[1] === 'number' &&
+      !isNaN(tel.currentCoord[1])
+    ) {
+      map.panTo([tel.currentCoord[0], tel.currentCoord[1]], {
+        animate: true,
+        duration: 0.85,
+        easeLinearity: 0.2,
+      });
+    }
+  }, [telemetries, selectedJeepneyId]);
 
-    if (corridorLayerRef.current) {
-      map.removeLayer(corridorLayerRef.current);
-      corridorLayerRef.current = null;
+  // Dynamic Route Corridor Polyline: ALWAYS starts directly from the vehicle in the map
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !selectedCoordinates || selectedCoordinates.length !== 2) return;
+
+    const rawCoords =
+      ROUTE_NV_ROAD_PATH && ROUTE_NV_ROAD_PATH.length > 0
+        ? (ROUTE_NV_ROAD_PATH as [number, number][])
+        : (activeCorridor?.coords as [number, number][] || []);
+
+    if (rawCoords.length < 2) return;
+
+    const vCoord = selectedCoordinates;
+    let nearestIdx = 0;
+    let minDistSq = Infinity;
+    for (let i = 0; i < rawCoords.length; i++) {
+      const pt = rawCoords[i];
+      const dLat = pt[0] - vCoord[0];
+      const dLng = pt[1] - vCoord[1];
+      const distSq = dLat * dLat + dLng * dLng;
+      if (distSq < minDistSq) {
+        minDistSq = distSq;
+        nearestIdx = i;
+      }
     }
 
-    if (activeCorridor?.coords && activeCorridor.coords.length > 0) {
-      const polyline = L.polyline(activeCorridor.coords, {
-        color: '#800020',
-        weight: 5,
-        opacity: 0.9,
-        lineJoin: 'round',
-        lineCap: 'round',
-      }).addTo(map);
-      corridorLayerRef.current = polyline;
+    const nearestPt = rawCoords[nearestIdx];
+    const dLatM = (nearestPt[0] - vCoord[0]) * 111320;
+    const dLngM = (nearestPt[1] - vCoord[1]) * 111320 * Math.cos((vCoord[0] * Math.PI) / 180);
+    const distToRouteMeters = Math.sqrt(dLatM * dLatM + dLngM * dLngM);
+
+    const tripDir = currentTelemetry?.tripDirection || 'forward';
+    let dynamicCoords: [number, number][];
+
+    const renderPolyline = (coordsToRender: [number, number][]) => {
+      const sampled: [number, number][] = [];
+      for (let i = 0; i < coordsToRender.length; i += 3) {
+        sampled.push(coordsToRender[i]);
+      }
+      if (sampled[sampled.length - 1] !== coordsToRender[coordsToRender.length - 1]) {
+        sampled.push(coordsToRender[coordsToRender.length - 1]);
+      }
+
+      if (!corridorLayerRef.current) {
+        const polyline = L.polyline(sampled, {
+          color: '#800020',
+          weight: 4.5,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round',
+          dashArray: '10, 12',
+        }).addTo(map);
+        corridorLayerRef.current = polyline;
+      } else {
+        corridorLayerRef.current.setLatLngs(sampled);
+      }
+    };
+
+    if (distToRouteMeters <= 400) {
+      let dynamicCoords: [number, number][];
+      if (tripDir === 'forward') {
+        const aheadSlice = rawCoords.slice(nearestIdx + 1);
+        dynamicCoords = [vCoord, ...aheadSlice];
+      } else {
+        const returnSlice = rawCoords.slice(0, nearestIdx).reverse();
+        dynamicCoords = [vCoord, ...returnSlice];
+      }
+      renderPolyline(dynamicCoords);
+    } else {
+      // Vehicle is off-corridor (e.g. Quezon City, 12 km away)
+      // Connect along real street networks (OSRM) to Route NV, then continue along corridor!
+      const targetEntry = tripDir === 'forward' ? rawCoords[0] : rawCoords[rawCoords.length - 1];
+      const corridorRemainder = tripDir === 'forward' ? rawCoords : [...rawCoords].reverse();
+
+      fetchRoadApproachRoute(vCoord, targetEntry).then((approach) => {
+        if (approach && approach.coords && approach.coords.length > 0) {
+          const stitched = [...approach.coords, ...corridorRemainder];
+          renderPolyline(stitched);
+        } else {
+          renderPolyline(corridorRemainder);
+        }
+      });
     }
-  }, [activeCorridor]);
+  }, [selectedCoordinates, currentTelemetry?.tripDirection, activeCorridor]);
 
   // Synchronize All Fleet Jeepney Markers
   useEffect(() => {
@@ -259,7 +377,7 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
       const tel = telemetries[jp.id];
       const isSelected = jp.id === selectedJeepneyId;
       const isLiveOnline = Boolean(
-        jp.status === 'IN_SERVICE' &&
+        jp.status !== 'MAINTENANCE' &&
         tel &&
         tel.isOnline !== false &&
         (now - (tel.lastUpdate || 0)) < 60000
@@ -270,12 +388,8 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
       const hasRecordedCoord = Boolean(tel?.currentCoord && tel.currentCoord.length === 2);
       if (hasRecordedCoord) {
         coord = [tel!.currentCoord[0], tel!.currentCoord[1]];
-      } else if (activeCorridor?.coords && activeCorridor.coords.length > 0) {
-        const hash = jp.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        const idx = hash % activeCorridor.coords.length;
-        coord = activeCorridor.coords[idx];
       } else {
-        coord = [14.5542, 120.9972];
+        coord = [14.693004, 120.966322];
       }
 
       const plate = jp.plateNumber || jp.id;
@@ -286,60 +400,29 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
       const lastSeenText = lastUpdateTimestamp > 0 ? formatRelativeTime(lastUpdateTimestamp) : 'Unknown';
       const exactTimeText = lastUpdateTimestamp > 0 ? formatExactDateTime(lastUpdateTimestamp) : 'N/A';
 
-      // Modern E-Jeep Silhouette SVG in customizable color
-      const eJeepSilhouetteSvg = (size: number, color: string) => `
-        <svg viewBox="0 0 64 48" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Main Chassis Body -->
-          <path d="M6 34V24C6 22 7.5 20 9.5 19.5L14 18.5C15 16 17.5 14 20.5 14H50C53 14 55.5 16 56.5 18.5L59 23.5C60 25.5 60.5 27.5 60.5 30V34C60.5 35.5 59.5 36.5 58 36.5H54.5C54.5 33 51.5 30 48 30C44.5 30 41.5 33 41.5 36.5H23.5C23.5 33 20.5 30 17 30C13.5 30 10.5 33 10.5 36.5H8C6.8 36.5 6 35.5 6 34Z" fill="${color}" />
-          <!-- Aerodynamic Cab Roof / Crown -->
-          <path d="M19 14.5L22 11.5H48L51 14.5H19Z" fill="${color}" opacity="0.9" />
-          <!-- Large Modern Transit Windows / Side Glass -->
-          <path d="M21 16.5H29V24.5H16L19.5 17.5C20 16.8 20.5 16.5 21 16.5Z" fill="#FFFFFF" opacity="0.95" />
-          <path d="M31.5 16.5H41V24.5H31.5V16.5Z" fill="#FFFFFF" opacity="0.95" />
-          <path d="M43.5 16.5H51C52 16.5 52.8 17 53.3 17.8L56 24.5H43.5V16.5Z" fill="#FFFFFF" opacity="0.95" />
-          <!-- Sleek LED Headlight Strip -->
-          <rect x="58" y="27" width="2.5" height="4" rx="1.2" fill="${isLiveOnline ? '#FEF08A' : '#94A3B8'}" />
-          <!-- Rear Tail Lamp -->
-          <rect x="5.5" y="26" width="2" height="4" rx="1" fill="${isLiveOnline ? '#EF4444' : '#64748B'}" />
-          <!-- Front Wheel Arch & Wheel -->
-          <circle cx="48" cy="36.5" r="5.5" fill="#1E293B" />
-          <circle cx="48" cy="36.5" r="2.8" fill="#CBD5E1" />
-          <circle cx="48" cy="36.5" r="1.2" fill="${color}" />
-          <!-- Rear Wheel Arch & Wheel -->
-          <circle cx="17" cy="36.5" r="5.5" fill="#1E293B" />
-          <circle cx="17" cy="36.5" r="2.8" fill="#CBD5E1" />
-          <circle cx="17" cy="36.5" r="1.2" fill="${color}" />
-        </svg>
-      `;
-
-      // Vehicle silhouette color: Maroon for live online, slate-gray for offline/standby
-      const silhouetteColor = isLiveOnline ? '#800020' : '#475569';
-
-      // Custom Marker Icon: Live Tracking vs. Operator-Only Last Known Location
+      // Custom Marker Icon: Exact authentic Philippine traditional jeepney matching Commuter and Driver
       let markerHtml: string;
       if (isLiveOnline) {
         markerHtml = isSelected
           ? `
-            <div class="relative w-16 h-13 flex flex-col items-center justify-center select-none cursor-pointer filter drop-shadow-md">
-              <!-- Floating Maroon E-Jeep Silhouette -->
-              <div class="w-12 h-9 flex items-center justify-center transition-transform hover:scale-110">
-                ${eJeepSilhouetteSvg(42, silhouetteColor)}
+            <div class="relative flex flex-col items-center cursor-pointer select-none filter drop-shadow-lg scale-110 transition-transform">
+              <div class="px-2.5 py-0.5 mb-0.5 bg-white border-2 border-[#800020] rounded-full shadow-md flex items-center space-x-1.5 backdrop-blur-xs whitespace-nowrap">
+                <span class="w-2 h-2 rounded-full ${isFull ? 'bg-red-500' : 'bg-[#800020] animate-pulse'}"></span>
+                <span class="text-[10px] font-mono font-black text-[#800020] tracking-tight">${plate}</span>
               </div>
-              <!-- Plate Badge Pill Below -->
-              <div class="-mt-1 z-20 whitespace-nowrap bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-full border border-[#800020]/30 shadow-xs flex items-center space-x-1">
-                <span class="w-1.5 h-1.5 rounded-full ${isFull ? 'bg-red-500' : 'bg-emerald-500 animate-pulse'}"></span>
-                <span class="text-[9.5px] font-mono font-black text-[#800020]">${plate}</span>
+              <div class="w-10 h-9 flex items-center justify-center">
+                ${traditionalJeepIconSvg}
               </div>
             </div>
           `
           : `
-            <div class="relative w-12 h-10 flex flex-col items-center justify-center select-none cursor-pointer filter drop-shadow-sm opacity-95 hover:opacity-100 hover:scale-105 transition-all">
-              <div class="w-9 h-7 flex items-center justify-center">
-                ${eJeepSilhouetteSvg(32, silhouetteColor)}
+            <div class="relative flex flex-col items-center cursor-pointer select-none filter drop-shadow-md hover:scale-110 transition-transform">
+              <div class="px-2 py-0.5 mb-0.5 bg-white border border-[#800020]/25 rounded-full shadow-xs flex items-center space-x-1.5 backdrop-blur-xs whitespace-nowrap">
+                <span class="w-1.5 h-1.5 rounded-full ${isFull ? 'bg-red-500' : 'bg-[#800020] animate-pulse'}"></span>
+                <span class="text-[9.5px] font-black text-slate-900 tracking-tight">${plate}</span>
               </div>
-              <div class="-mt-1 z-20 whitespace-nowrap bg-white/90 backdrop-blur-xs px-1.5 py-0.2 rounded-full border border-slate-200 shadow-2xs flex items-center space-x-1">
-                <span class="w-1 h-1 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="text-[8.5px] font-mono font-bold text-slate-700">${plate}</span>
+              <div class="w-9 h-8 flex items-center justify-center">
+                ${traditionalJeepIconSvg}
               </div>
             </div>
           `;
@@ -347,28 +430,26 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
         // Operator Exclusive: Last Known Location Marker before going offline
         markerHtml = isSelected
           ? `
-            <div class="relative w-20 h-14 flex flex-col items-center justify-center select-none cursor-pointer filter drop-shadow-md">
-              <!-- Muted Silhouette -->
-              <div class="w-11 h-8 opacity-75 flex items-center justify-center transition-transform hover:scale-105">
-                ${eJeepSilhouetteSvg(38, silhouetteColor)}
-              </div>
-              <!-- Last Known Location Pill with Amber Accent -->
-              <div class="-mt-1 z-20 whitespace-nowrap bg-slate-900/95 text-white backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400/50 shadow-xs flex items-center space-x-1">
+            <div class="relative flex flex-col items-center cursor-pointer select-none filter drop-shadow-md scale-105 transition-transform opacity-80">
+              <div class="px-2 py-0.5 mb-0.5 bg-slate-900/95 text-white backdrop-blur-xs rounded-full border border-amber-400/50 shadow-xs flex items-center space-x-1 whitespace-nowrap">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                 <span class="text-[8.5px] font-mono font-extrabold text-amber-200 tracking-tight">${plate}</span>
-                <span class="text-[7.5px] font-sans text-slate-300 font-semibold">ΓÇó ${lastSeenText}</span>
+                <span class="text-[7.5px] font-sans text-slate-300 font-semibold">• ${lastSeenText}</span>
+              </div>
+              <div class="w-9 h-8 flex items-center justify-center opacity-70">
+                ${traditionalJeepIconSvg}
               </div>
             </div>
           `
           : `
-            <div class="relative w-16 h-11 flex flex-col items-center justify-center select-none cursor-pointer filter drop-shadow-xs opacity-75 hover:opacity-95 hover:scale-105 transition-all">
-              <div class="w-9 h-7 flex items-center justify-center">
-                ${eJeepSilhouetteSvg(30, silhouetteColor)}
-              </div>
-              <div class="-mt-0.5 z-20 whitespace-nowrap bg-slate-800/90 text-white px-1.5 py-0.2 rounded-full border border-slate-600 shadow-2xs flex items-center space-x-1">
+            <div class="relative flex flex-col items-center cursor-pointer select-none filter drop-shadow-xs opacity-65 hover:opacity-90 transition-all">
+              <div class="px-1.5 py-0.5 mb-0.5 bg-slate-800/90 text-white rounded-full border border-slate-600 shadow-2xs flex items-center space-x-1 whitespace-nowrap">
                 <span class="w-1 h-1 rounded-full bg-amber-400/80"></span>
                 <span class="text-[7.5px] font-mono font-bold text-slate-200">${plate}</span>
                 <span class="text-[7px] text-slate-400 font-medium">OFFLINE</span>
+              </div>
+              <div class="w-8 h-7 flex items-center justify-center opacity-60">
+                ${traditionalJeepIconSvg}
               </div>
             </div>
           `;
@@ -377,20 +458,28 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
       const icon = L.divIcon({
         className: 'operator-jeep-marker',
         html: markerHtml,
-        iconSize: isSelected ? [80, 56] : [64, 44],
-        iconAnchor: isSelected ? [40, 28] : [32, 22],
+        iconSize: isSelected ? [70, 52] : [60, 48],
+        iconAnchor: isSelected ? [35, 48] : [30, 46],
       });
 
-      if (jeepMarkersRef.current.has(jp.id)) {
-        const marker = jeepMarkersRef.current.get(jp.id)!;
-        marker.setLatLng(coord);
-        marker.setIcon(icon);
-        marker.setZIndexOffset(isSelected ? 1000 : isLiveOnline ? 500 : 300);
+
+      const existingJeep = jeepMarkersRef.current.get(jp.id);
+      if (existingJeep && map.hasLayer(existingJeep)) {
+        existingJeep.setLatLng(coord);
+        if ((existingJeep as any)._currentHtml !== markerHtml) {
+          existingJeep.setIcon(icon);
+          (existingJeep as any)._currentHtml = markerHtml;
+        }
+        existingJeep.setZIndexOffset(isSelected ? 1000 : isLiveOnline ? 500 : 300);
       } else {
+        if (existingJeep) {
+          try { map.removeLayer(existingJeep); } catch {}
+        }
         const marker = L.marker(coord, {
           icon,
           zIndexOffset: isSelected ? 1000 : isLiveOnline ? 500 : 300,
         }).addTo(map);
+        (marker as any)._currentHtml = markerHtml;
 
         marker.on('click', () => {
           setSelectedJeepneyId(jp.id);
@@ -415,8 +504,8 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
               <div style="font-size: 11px; color: #475569;">
                 Speed: <strong>${tel?.speedKmh ? `${Math.round(tel.speedKmh)} km/h` : '0 km/h'}</strong>
               </div>
-              <div style="font-size: 9.5px; color: #059669; font-weight: 700; margin-top: 4px; border-top: 1px solid #F1F5F9; padding-top: 3px;">
-                ΓùÅ Live telemetry streaming
+              <div style="font-size: 9.5px; color: #800020; font-weight: 700; margin-top: 4px; border-top: 1px solid #F1F5F9; padding-top: 3px;">
+                ● Live telemetry streaming
               </div>
             </div>
           `
@@ -469,18 +558,28 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
       const coord: [number, number] = [commuter.pickupCoords.lat, commuter.pickupCoords.lng];
 
       const commuterIcon = L.divIcon({
-        className: 'operator-commuter-marker',
+        className: 'custom-passenger-marker passenger-marker-flashing',
         html: `
-          <div class="relative w-10 h-10 flex items-center justify-center cursor-pointer select-none">
-            <div class="w-8 h-8 rounded-full bg-[#800020] text-white flex items-center justify-center border-2 border-white shadow-lg">
-              <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24">
-                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+          <div class="passenger-beacon-container">
+            <!-- Multi-stage expanding radar ripple rings -->
+            <div class="beacon-ripple ring-1"></div>
+            <div class="beacon-ripple ring-2"></div>
+            <div class="beacon-ripple ring-3"></div>
+            
+            <!-- Center flashing beacon pin with radio waves -->
+            <div class="passenger-beacon-core">
+              <svg class="w-4 h-4 text-white animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+                <circle cx="12" cy="12" r="2" fill="white"/>
+                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+                <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/>
               </svg>
             </div>
           </div>
         `,
-        iconSize: [40, 40],
-        iconAnchor: [20, 20],
+        iconSize: [120, 120],
+        iconAnchor: [60, 60],
       });
 
       if (commuterMarkersRef.current.has(commuter.pingId)) {
@@ -637,10 +736,10 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
                           <span className="text-[10px] font-bold font-mono text-slate-700 block">
                             {tel?.occupiedSeats ?? 0}/{jp.totalSeats || 22} pax
                           </span>
-                          <span className="inline-flex items-center space-x-1 text-[9px] font-bold text-emerald-700">
+                          <span className="inline-flex items-center space-x-1 text-[9px] font-bold text-[#800020]">
                             <span className="relative flex h-1.5 w-1.5 shrink-0">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
-                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600" />
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#800020] opacity-75" />
+                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#800020]" />
                             </span>
                             <span>LIVE ON ROAD</span>
                           </span>
@@ -786,8 +885,8 @@ export const OperatorMapScreen: React.FC<OperatorMapScreenProps> = ({
                     Last seen: {lastPingTime > 0 ? formatRelativeTime(lastPingTime) : 'Offline'}
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold text-emerald-600 shrink-0 ml-2 whitespace-nowrap flex items-center space-x-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-[10px] font-bold text-[#800020] shrink-0 ml-2 whitespace-nowrap flex items-center space-x-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#800020] animate-pulse" />
                     <span>Live</span>
                   </span>
                 )}

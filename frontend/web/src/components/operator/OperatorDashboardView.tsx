@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Moon, User, Search, X, MapPin, Users, Gauge, ChevronRight } from 'lucide-react';
+import { Search, X, MapPin, Users, Gauge, ChevronRight, Activity, Radio, Navigation, Compass, ShieldCheck } from 'lucide-react';
 import { FlowJeepUser } from '../../types/user';
 import { JeepneyRecord, LiveTelemetryRecord, RouteRecord } from '../../types/database';
-import { subscribeJeepneys, subscribeLiveTelemetry, getAllRoutes } from '../../services/databaseService';
+import { subscribeJeepneys, subscribeLiveTelemetry, getAllRoutes, subscribeWaitingCommuters } from '../../services/databaseService';
 import { OperatorVanIcon } from './OperatorLogo';
 
 function formatRelativeTime(timestamp: number): string {
@@ -25,94 +25,19 @@ interface OperatorDashboardViewProps {
 
 const DEFAULT_JEEPNEYS: JeepneyRecord[] = [
   {
-    id: 'MV-101',
-    plateNumber: 'NVK-4821',
-    cooperative: 'MAVANODA',
-    assignedRouteId: 'route-malinta-novaliches',
-    currentDriverName: 'Carding Dimaculangan',
-    model: 'Isuzu Elf Traditional',
-    totalSeats: 16,
+    id: 'JEEP-NCR-0482',
+    plateNumber: 'NDL-8421',
+    cooperative: 'MAVANODA Transport Cooperative',
+    assignedRouteId: 'route-novaliches-valenzuela',
+    currentDriverName: 'Kuya Carding Dimaculangan',
+    model: 'Modern Isuzu QKR Euro-4',
+    totalSeats: 22,
     standingAllowed: true,
     status: 'IN_SERVICE',
-    currentLoad: 12,
-    createdAt: Date.now() - 100000,
-  },
-  {
-    id: 'MV-102',
-    plateNumber: 'TXY-9104',
-    cooperative: 'MAVANODA',
-    assignedRouteId: 'route-malinta-novaliches',
-    currentDriverName: 'Danilo Reyes',
-    model: 'Sarao Motors Traditional',
-    totalSeats: 18,
-    standingAllowed: true,
-    status: 'IN_SERVICE',
-    currentLoad: 18,
-    createdAt: Date.now() - 200000,
-  },
-  {
-    id: 'MV-103',
-    plateNumber: 'ABN-3012',
-    cooperative: 'MAVANODA',
-    assignedRouteId: 'route-malinta-novaliches',
-    currentDriverName: 'Rico Bautista',
-    model: 'Mitsubishi Canter Traditional',
-    totalSeats: 16,
-    standingAllowed: false,
-    status: 'IN_SERVICE',
-    currentLoad: 8,
-    createdAt: Date.now() - 300000,
-  },
-  {
-    id: 'MV-104',
-    plateNumber: 'WXZ-7743',
-    cooperative: 'MAVANODA',
-    assignedRouteId: 'route-malinta-novaliches',
-    currentDriverName: 'Mang Benjie',
-    model: 'Sarao Motors Traditional',
-    totalSeats: 16,
-    standingAllowed: false,
-    status: 'MAINTENANCE',
-    currentLoad: 0,
-    createdAt: Date.now() - 400000,
+    currentLoad: 21,
+    createdAt: Date.now() - 50000,
   },
 ];
-
-const DEFAULT_TELEMETRY: Record<string, LiveTelemetryRecord> = {
-  'MV-101': {
-    jeepneyId: 'MV-101',
-    currentPassengerCount: 12,
-    maxCapacity: 16,
-    currentLatitude: 14.6937,
-    currentLongitude: 120.9789,
-    speedKmh: 24,
-    heading: 85,
-    isOnline: true,
-    lastUpdate: Date.now() - 5000,
-  },
-  'MV-102': {
-    jeepneyId: 'MV-102',
-    currentPassengerCount: 18,
-    maxCapacity: 18,
-    currentLatitude: 14.7001,
-    currentLongitude: 121.0112,
-    speedKmh: 18,
-    heading: 90,
-    isOnline: true,
-    lastUpdate: Date.now() - 8000,
-  },
-  'MV-103': {
-    jeepneyId: 'MV-103',
-    currentPassengerCount: 8,
-    maxCapacity: 16,
-    currentLatitude: 14.7088,
-    currentLongitude: 121.0334,
-    speedKmh: 31,
-    heading: 265,
-    isOnline: true,
-    lastUpdate: Date.now() - 12000,
-  },
-};
 
 export const OperatorDashboardView: React.FC<OperatorDashboardViewProps> = ({
   user,
@@ -121,62 +46,105 @@ export const OperatorDashboardView: React.FC<OperatorDashboardViewProps> = ({
   onNavigateTab,
 }) => {
   const [jeepneys, setJeepneys] = useState<JeepneyRecord[]>(DEFAULT_JEEPNEYS);
-  const [telemetry, setTelemetry] = useState<Record<string, LiveTelemetryRecord>>(DEFAULT_TELEMETRY);
+  const [telemetry, setTelemetry] = useState<Record<string, LiveTelemetryRecord>>({});
   const [routes, setRoutes] = useState<RouteRecord[]>([]);
+  const [filterMode, setFilterMode] = useState<'all' | 'active' | 'inactive'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [filterMode, setFilterMode] = useState<'all' | 'active' | 'inactive'>('all');
-  const [now, setNow] = useState<number>(Date.now());
+  const [now, setNow] = useState(Date.now());
+  const [waitingCount, setWaitingCount] = useState<number>(0);
 
-  // 10s heartbeat freshness ticker
+  // Keep a 5-second ticking clock to re-evaluate active/inactive status
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10000);
+    const timer = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(timer);
   }, []);
 
-  // Real-time subscription to jeepneys
+  // Subscribe to routes
+  useEffect(() => {
+    getAllRoutes().then((r) => {
+      if (r && r.length > 0) setRoutes(r);
+    });
+  }, []);
+
+  // Real-time Jeepney Fleet Listener
   useEffect(() => {
     const unsubJeeps = subscribeJeepneys((list) => {
       setJeepneys((list && list.length > 0) ? list : DEFAULT_JEEPNEYS);
     });
-
-    const unsubTel = subscribeLiveTelemetry((records) => {
-      if (records && records.length > 0) {
-        const map: Record<string, LiveTelemetryRecord> = {};
-        records.forEach((r) => {
-          if (r.jeepneyId) map[r.jeepneyId] = r;
-        });
-        setTelemetry(map);
-      } else {
-        setTelemetry(DEFAULT_TELEMETRY);
-      }
-    });
-
-    getAllRoutes().then((r) => setRoutes(r || [])).catch(() => {});
-
-    return () => {
-      unsubJeeps();
-      unsubTel();
-    };
+    return () => unsubJeeps();
   }, []);
 
-  // Live Online presence check: must be marked IN_SERVICE and streaming telemetry within last 60 seconds
+  // Real-time Telemetry Listener
+  useEffect(() => {
+    const unsubTelemetry = subscribeLiveTelemetry((records) => {
+      const map: Record<string, LiveTelemetryRecord> = {};
+      records.forEach((r) => {
+        if (r.jeepneyId) map[r.jeepneyId] = r;
+      });
+      setTelemetry(map);
+    });
+    return () => unsubTelemetry();
+  }, []);
+
+  // Real-time Waiting Commuters Listener
+  useEffect(() => {
+    const unsubWaiting = subscribeWaitingCommuters((pings) => {
+      setWaitingCount(pings.length);
+    });
+    return () => unsubWaiting();
+  }, []);
+
   const isJeepneyLiveOnline = (j: JeepneyRecord) => {
-    if (j.status !== 'IN_SERVICE') return false;
-    const tel = telemetry[j.id];
-    return Boolean(tel && tel.isOnline !== false && (now - (tel.lastUpdate || 0)) < 60000);
+    const t = telemetry[j.id];
+    if (!t) return false;
+    // Strict real hardware heartbeat: must not be offline and must have reported within last 60s
+    if (t.isOnline === false) return false;
+    if (t.lastUpdate && (now - t.lastUpdate) < 60000) return true;
+    return false;
   };
 
-  // Counts based on actual live hardware/telemetry presence
   const activeCount = useMemo(() => {
     return jeepneys.filter(isJeepneyLiveOnline).length;
   }, [jeepneys, telemetry, now]);
 
   const inactiveCount = useMemo(() => {
-    return jeepneys.length - activeCount;
+    return Math.max(0, jeepneys.length - activeCount);
   }, [jeepneys, activeCount]);
 
   const totalCount = jeepneys.length;
+
+  const totalOccupiedSeats = useMemo(() => {
+    let sum = 0;
+    jeepneys.forEach((j) => {
+      const t = telemetry[j.id];
+      const cap = j.totalSeats ?? 22;
+      const raw = t?.occupiedSeats ?? t?.currentPassengerCount ?? j.currentLoad ?? 0;
+      sum += Math.max(0, Math.min(cap, raw));
+    });
+    return sum;
+  }, [jeepneys, telemetry]);
+
+  const totalFleetCapacity = useMemo(() => {
+    let sum = 0;
+    jeepneys.forEach((j) => {
+      sum += (j.totalSeats ?? 22);
+    });
+    return Math.max(sum, 1);
+  }, [jeepneys]);
+
+  const fleetUtilizationRate = Math.round((totalOccupiedSeats / totalFleetCapacity) * 100);
+
+  const corridorSpeed = useMemo(() => {
+    const onlineJeeps = jeepneys.filter(isJeepneyLiveOnline);
+    if (onlineJeeps.length === 0) return 0;
+    let sum = 0;
+    onlineJeeps.forEach((j) => {
+      const t = telemetry[j.id];
+      sum += (t?.speedKmh || 0);
+    });
+    return Math.round(sum / onlineJeeps.length);
+  }, [jeepneys, telemetry, now]);
 
   // Filtered Jeeps
   const filteredJeepneys = useMemo(() => {
@@ -198,301 +166,312 @@ export const OperatorDashboardView: React.FC<OperatorDashboardViewProps> = ({
   }, [jeepneys, filterMode, searchQuery, telemetry, now]);
 
   return (
-    <div className="w-full flex-1 flex flex-col overflow-y-auto no-scrollbar bg-slate-50/50 pb-24 select-none">
-      {/* Top Greeting Header */}
-      <div className="w-full px-5 pt-4 pb-3 flex items-center justify-between">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
-            <Moon className="w-4 h-4 text-slate-700" />
+    <div className="w-full flex-1 flex flex-col overflow-y-auto no-scrollbar bg-slate-50/60 pb-20 select-none font-sans">
+      <div className="px-4 space-y-3.5 pt-4">
+        {/* Operations Command Card */}
+        <section className="w-full bg-gradient-to-br from-[#5a0016] via-[#800020] to-[#3a000e] text-white rounded-3xl p-4 shadow-lg shadow-[#800020]/20 border border-rose-900/40 relative overflow-hidden select-none">
+          <div className="flex items-center justify-between pb-3 border-b border-white/15">
+            <div className="flex items-center space-x-1.5">
+              <Activity className="w-3.5 h-3.5 text-rose-300" />
+              <span className="text-[11px] font-bold tracking-wider text-rose-200 uppercase">
+                Operations Telemetry Hub
+              </span>
+            </div>
           </div>
-          <div>
-            <p className="text-[12px] text-slate-500 leading-tight">Good day,</p>
-            <h1 className="text-base font-bold text-slate-900 leading-tight">
-              {user?.name || 'Fleet Operator'}
-            </h1>
-          </div>
-        </div>
 
-        {/* Profile Avatar on Right */}
-        <button
-          onClick={() => onNavigateTab('profile')}
-          className="w-9 h-9 rounded-full bg-slate-200 hover:bg-slate-300 border border-slate-300 flex items-center justify-center text-slate-600 transition cursor-pointer"
-          title="Operator Settings"
-        >
-          <User className="w-5 h-5 text-slate-600" />
-        </button>
-      </div>
-
-      <div className="px-5 space-y-4 pt-1">
-        {/* Maroon Fleet Overview Banner Card (divided into Active, Inactive, and Total sections) */}
-        <section className="w-full shrink-0 bg-gradient-to-r from-[#6b001a] via-[#800020] to-[#550014] text-white rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-4 px-4 sm:px-6 relative overflow-hidden select-none shadow-md shadow-[#800020]/25">
-          <div className="relative z-10 flex items-center justify-between w-full">
-            {/* Section 1: Active Jeepneys */}
+          {/* 4 Multi-Metric Operations Tiles */}
+          <div className="grid grid-cols-2 gap-2.5 pt-3">
+            {/* Tile 1: Active Fleet Units */}
             <button
               type="button"
               onClick={() => setFilterMode((prev) => (prev === 'active' ? 'all' : 'active'))}
-              className={`flex-1 min-w-0 flex flex-col justify-center text-left cursor-pointer transition-opacity ${
-                filterMode === 'active' ? 'opacity-100 ring-1 ring-white/40 rounded-xl p-1 -m-1' : 'opacity-90 hover:opacity-100'
+              className={`p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border text-left transition-all cursor-pointer ${
+                filterMode === 'active' ? 'border-white bg-white/20 ring-2 ring-white/30' : 'border-white/10'
               }`}
             >
-              <span className="text-[10px] sm:text-[11px] text-white/80 font-normal leading-none mb-1 whitespace-nowrap">
-                Active
-              </span>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
-                <h2 className="font-bold text-[clamp(1.1rem,4.5vw,1.35rem)] whitespace-nowrap tracking-tight text-white leading-tight">
-                  {activeCount}
-                </h2>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-medium text-rose-200 uppercase tracking-wider">
+                  Active Units
+                </span>
+                <span className="w-2 h-2 rounded-full bg-rose-200 animate-pulse" />
               </div>
+              <div className="text-xl font-black text-white leading-tight">
+                {activeCount} <span className="text-xs font-semibold text-rose-200">/ {totalCount}</span>
+              </div>
+              <p className="text-[9.5px] text-rose-200 font-medium mt-0.5 truncate">
+                {activeCount > 0 ? `${Math.round((activeCount / Math.max(1, totalCount)) * 100)}% In Service` : 'All Units Offline'}
+              </p>
             </button>
 
-            {/* Vertical Divider 1 */}
-            <div className="shrink-0 w-px h-8 sm:h-10 bg-white/20 mx-2 sm:mx-3" aria-hidden="true" />
-
-            {/* Section 2: Inactive Jeepneys */}
-            <button
-              type="button"
-              onClick={() => setFilterMode((prev) => (prev === 'inactive' ? 'all' : 'inactive'))}
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center text-center cursor-pointer transition-opacity ${
-                filterMode === 'inactive' ? 'opacity-100 ring-1 ring-white/40 rounded-xl p-1 -m-1' : 'opacity-90 hover:opacity-100'
-              }`}
-            >
-              <span className="text-[10px] sm:text-[11px] text-white/80 font-normal leading-none mb-1 whitespace-nowrap">
-                Inactive
-              </span>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-amber-400/80 shrink-0" />
-                <h2 className="font-bold text-[clamp(1.1rem,4.5vw,1.35rem)] whitespace-nowrap tracking-tight text-white leading-tight">
-                  {inactiveCount}
-                </h2>
+            {/* Tile 2: Fleet Occupancy Rate */}
+            <div className="p-2.5 rounded-2xl bg-white/10 border border-white/10 text-left">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-medium text-rose-200 uppercase tracking-wider">
+                  Capacity Load
+                </span>
+                <Users className="w-3 h-3 text-rose-200" />
               </div>
-            </button>
-
-            {/* Vertical Divider 2 */}
-            <div className="shrink-0 w-px h-8 sm:h-10 bg-white/20 mx-2 sm:mx-3" aria-hidden="true" />
-
-            {/* Section 3: Total Fleet */}
-            <button
-              type="button"
-              onClick={() => setFilterMode('all')}
-              className={`flex-1 min-w-0 flex flex-col items-end text-right justify-center cursor-pointer transition-opacity ${
-                filterMode === 'all' ? 'opacity-100' : 'opacity-90 hover:opacity-100'
-              }`}
-            >
-              <span className="text-[10px] sm:text-[11px] text-white/80 font-normal leading-none mb-1 whitespace-nowrap">
-                Total Fleet
-              </span>
-              <div className="flex items-center justify-end gap-1.5 min-w-0">
-                <h2 className="font-bold text-[clamp(1.1rem,4.5vw,1.35rem)] whitespace-nowrap tracking-tight text-white leading-tight">
-                  {totalCount}
-                </h2>
+              <div className="text-xl font-black text-white leading-tight">
+                {fleetUtilizationRate}%
               </div>
-            </button>
-          </div>
-        </section>
-
-        {/* Fleet Roster Header & Search */}
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 tracking-tight">Jeepney Fleet</h2>
-              <p className="text-[11px] text-slate-500">
-                {filterMode === 'all'
-                  ? `Showing all ${filteredJeepneys.length} units`
-                  : filterMode === 'active'
-                  ? `Showing active (${filteredJeepneys.length})`
-                  : `Showing inactive (${filteredJeepneys.length})`}
+              <p className="text-[9.5px] text-rose-200 font-medium mt-0.5 truncate">
+                {totalOccupiedSeats} / {totalFleetCapacity} Seats Occupied
               </p>
             </div>
 
-            <div className="flex items-center space-x-2">
+            {/* Tile 3: Real-Time Corridor Speed */}
+            <div className="p-2.5 rounded-2xl bg-white/10 border border-white/10 text-left">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-medium text-rose-200 uppercase tracking-wider">
+                  Corridor Speed
+                </span>
+                <Gauge className="w-3 h-3 text-rose-200" />
+              </div>
+              <div className="text-xl font-black text-white leading-tight">
+                {corridorSpeed} <span className="text-xs font-semibold text-rose-200">km/h</span>
+              </div>
+              <p className="text-[9.5px] text-rose-200 font-medium mt-0.5 truncate">
+                {activeCount > 0 ? 'Flow: Optimal Transit' : 'Corridor Standby / Parked'}
+              </p>
+            </div>
+
+            {/* Tile 4: Passenger Demand Signals */}
+            <div className="p-2.5 rounded-2xl bg-white/10 border border-white/10 text-left">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-medium text-rose-200 uppercase tracking-wider">
+                  Waiting Demand
+                </span>
+                <Radio className="w-3 h-3 text-rose-200" />
+              </div>
+              <div className="text-xl font-black text-white leading-tight">
+                {waitingCount} <span className="text-xs font-semibold text-rose-200">commuter{waitingCount === 1 ? '' : 's'}</span>
+              </div>
+              <p className="text-[9.5px] text-amber-300 font-medium mt-0.5 truncate">
+                Signaling on Route NV
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Fleet Vehicle Roster & Controls */}
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xs font-bold text-slate-900 tracking-tight uppercase">
+                Active Fleet Deployment ({filteredJeepneys.length})
+              </h2>
+              <p className="text-[10.5px] text-slate-500">
+                Live vehicle hardware & driver tracking
+              </p>
+            </div>
+
+            <div className="flex items-center space-x-1.5">
               {filterMode !== 'all' && (
                 <button
                   type="button"
                   onClick={() => setFilterMode('all')}
-                  className="text-[11px] font-semibold text-[#800020] hover:underline cursor-pointer"
+                  className="text-[10.5px] font-bold text-[#800020] hover:underline cursor-pointer mr-1"
                 >
                   Reset
                 </button>
               )}
-
-              {/* Minimal Magnifying Glass Button */}
               <button
                 type="button"
                 onClick={() => {
                   setIsSearchOpen((prev) => !prev);
                   if (isSearchOpen) setSearchQuery('');
                 }}
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
                   isSearchOpen || searchQuery
                     ? 'bg-rose-50 text-[#800020]'
-                    : 'bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                    : 'bg-white border border-slate-200 text-slate-500 hover:text-slate-800'
                 }`}
-                title={isSearchOpen ? 'Close search' : 'Search vehicles'}
-                aria-label="Search vehicles"
+                title="Search fleet"
               >
-                {isSearchOpen ? (
-                  <X className="w-4 h-4 stroke-[2.5]" />
-                ) : (
-                  <Search className="w-4 h-4" />
-                )}
+                {isSearchOpen ? <X className="w-3.5 h-3.5 stroke-[2.5]" /> : <Search className="w-3.5 h-3.5" />}
               </button>
             </div>
           </div>
 
-          {/* Expandable Search Input (only shown when search is open) */}
           {isSearchOpen && (
-            <div className="relative w-full animate-in fade-in slide-in-from-top-1 duration-150">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <div className="relative animate-in fade-in duration-150">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
               <input
                 type="text"
-                autoFocus
-                placeholder="Search by plate, ID, driver..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-[#800020] shadow-2xs transition"
+                placeholder="Search by plate, unit ID, model, driver..."
+                className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-[#800020] shadow-2xs"
+                autoFocus
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           )}
-        </div>
 
-        {/* List of Jeepneys */}
-        <div className="space-y-2.5">
-          {filteredJeepneys.length === 0 ? (
-            <div className="p-6 bg-white border border-slate-200/80 rounded-2xl text-center text-slate-400 text-xs">
-              No jeepneys match your filter.
-            </div>
-          ) : (
-            filteredJeepneys.map((jp) => {
-              const tel = telemetry[jp.id];
-              const route = routes.find((r) => r.id === jp.assignedRouteId);
-              const isOnline = isJeepneyLiveOnline(jp);
-              const occupancy = tel?.occupiedSeats ?? 0;
-              const capacity = jp.totalSeats || 22;
+          {/* Expanded Rich Vehicle Details Cards */}
+          <div className="space-y-3">
+            {filteredJeepneys.length === 0 ? (
+              <div className="p-6 bg-white border border-slate-200/80 rounded-2xl text-center text-slate-400 text-xs">
+                No vehicles match your active filter.
+              </div>
+            ) : (
+              filteredJeepneys.map((jp) => {
+                const tel = telemetry[jp.id];
+                const route = routes.find((r) => r.id === jp.assignedRouteId);
+                const isOnline = isJeepneyLiveOnline(jp);
+                const capacity = jp.totalSeats ?? 22;
+                const rawOcc = tel?.occupiedSeats ?? tel?.currentPassengerCount ?? jp.currentLoad ?? 0;
+                const occupancy = Math.max(0, Math.min(capacity, rawOcc));
+                const loadPercent = Math.min(100, Math.round((occupancy / capacity) * 100));
+                const speed = (isOnline && tel?.speedKmh) ? Math.round(tel.speedKmh) : 0;
 
-              return (
-                <div
-                  key={jp.id}
-                  onClick={() => {
-                    if (onSelectJeepney) {
-                      onSelectJeepney(jp.id, jp.assignedRouteId);
-                    } else if (jp.assignedRouteId) {
-                      onSelectRoute(jp.assignedRouteId);
-                    }
-                  }}
-                  className="w-full bg-white border border-slate-200/90 hover:border-rose-200 rounded-2xl p-3.5 shadow-2xs transition cursor-pointer active:scale-[0.99] space-y-2.5"
-                >
-                  {/* Top Row: Vehicle Plate + Status Badge */}
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center space-x-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-[#800020] shadow-xs flex items-center justify-center shrink-0">
-                        <OperatorVanIcon
-                          className="w-5 h-5"
-                          color="white"
+                return (
+                  <div
+                    key={jp.id}
+                    className="w-full bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs hover:border-slate-300 transition space-y-3"
+                  >
+                    {/* Header: Philippine Jeepney Logo + Plate Badge + Status */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        {/* Authentic Philippine Jeepney Vector Icon */}
+                        <div className="w-10 h-10 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0 shadow-2xs">
+                          <OperatorVanIcon className="w-6 h-6" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center space-x-1.5">
+                            <h3 className="text-xs font-black font-mono tracking-tight text-slate-900">
+                              {jp.plateNumber || 'NDL-8421'}
+                            </h3>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              ({jp.id || 'JEEP-NCR-0482'})
+                            </span>
+                          </div>
+                          <p className="text-[10.5px] text-slate-500 font-medium truncate">
+                            {jp.model || 'Modern Isuzu QKR Euro-4'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Live Online / Offline Badge */}
+                      {isOnline ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-rose-50 border border-[#800020]/20 text-[10px] font-bold text-[#800020] shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#800020] animate-pulse" />
+                          <span>LIVE ON ROAD</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-500 shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                          <span>OFFLINE / LAST LOCATION</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Driver, Cooperative, and Route Information */}
+                    <div className="grid grid-cols-2 gap-2 text-[10.5px] bg-slate-50/80 rounded-xl p-2.5 border border-slate-100">
+                      <div>
+                        <span className="text-[9.5px] font-semibold text-slate-400 uppercase tracking-wider block">
+                          Authorized Driver
+                        </span>
+                        <span className="font-bold text-slate-800 truncate block">
+                          {jp.currentDriverName || 'Kuya Carding Dimaculangan'}
+                        </span>
+                        <span className="text-[9.5px] text-slate-500 truncate block">
+                          {jp.cooperative || 'MAVANODA Cooperative'}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="text-[9.5px] font-semibold text-slate-400 uppercase tracking-wider block">
+                          Assigned Transit Route
+                        </span>
+                        <span className="font-bold text-slate-800 truncate block">
+                          {route?.name || 'Route NV (Malinta ↔ Novaliches)'}
+                        </span>
+                        <span className="text-[9.5px] text-[#800020] font-semibold truncate block">
+                          Bound: {tel?.boundTo || 'Novaliches Bayan Plaza'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Expanded Live Telemetry: Occupancy Bar + Speed + GPS */}
+                    <div className="space-y-1.5 pt-0.5">
+                      <div className="flex items-center justify-between text-[10.5px]">
+                        <span className="font-semibold text-slate-700 flex items-center space-x-1">
+                          <Users className="w-3 h-3 text-[#800020]" />
+                          <span>Passenger Occupancy:</span>
+                          <strong className="text-slate-900 font-mono">{occupancy}/{capacity} Seats</strong>
+                        </span>
+                        <span className="text-[10px] font-bold font-mono px-1.5 py-0.2 rounded bg-rose-50 text-[#800020] border border-rose-100">
+                          {loadPercent}% Capacity ({capacity - occupancy} Free)
+                        </span>
+                      </div>
+
+                      {/* Visual Load Progress Bar */}
+                      <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+                        <div
+                          style={{ width: `${loadPercent}%` }}
+                          className="h-full rounded-full transition-all duration-500 bg-[#800020]"
                         />
                       </div>
-                      <div>
-                        <div className="flex items-center space-x-1.5">
-                          <h3 className="text-xs font-black font-mono tracking-tight text-slate-900">
-                            {jp.plateNumber || jp.id}
-                          </h3>
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            {jp.id !== jp.plateNumber ? `(${jp.id})` : ''}
-                          </span>
+
+                      {/* Real-Time Micro Telemetry Row */}
+                      <div className="grid grid-cols-3 gap-1.5 pt-1 text-[10px] font-mono text-slate-600">
+                        <div className="bg-slate-50 border border-slate-100 rounded-lg p-1.5 text-center">
+                          <span className="text-[9px] text-slate-400 block font-sans">Speed</span>
+                          <strong className="text-slate-800">{isOnline ? `${speed} km/h` : '0 km/h'}</strong>
                         </div>
-                        <p className="text-[10.5px] text-slate-500 leading-tight">
-                          {jp.model || 'Modern PUV'}
-                        </p>
+                        <div className="bg-slate-50 border border-slate-100 rounded-lg p-1.5 text-center">
+                          <span className="text-[9px] text-slate-400 block font-sans">GPS Tracking</span>
+                          <strong className={isOnline ? 'text-slate-800' : 'text-slate-500'}>
+                            {isOnline ? 'Active Fix' : 'No Signal (Offline)'}
+                          </strong>
+                        </div>
+                        <div className="bg-slate-50 border border-slate-100 rounded-lg p-1.5 text-center">
+                          <span className="text-[9px] text-slate-400 block font-sans">Route Status</span>
+                          <strong className={isOnline ? 'text-slate-800' : 'text-slate-500'}>
+                            {isOnline ? 'In Service' : 'Off Duty / Parked'}
+                          </strong>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Status indicator without capsule shade */}
-                    {isOnline ? (
-                      <span className="inline-flex items-center space-x-1.5 text-[10px] font-bold text-emerald-700 leading-none">
-                        <span className="relative flex h-2 w-2 shrink-0">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
-                        </span>
-                        <span>LIVE ON ROAD</span>
-                      </span>
-                    ) : jp.status === 'IN_SERVICE' ? (
-                      <span className="inline-flex items-center space-x-1.5 text-[10px] font-bold text-amber-600 leading-none">
-                        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                        <span>STANDBY (OFFLINE)</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center space-x-1.5 text-[10px] font-bold text-slate-500 leading-none">
-                        <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
-                        <span>OFF DUTY</span>
-                      </span>
-                    )}
-                  </div>
+                    {/* Operational Action Shortcuts */}
+                    <div className="pt-1 flex items-center space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onSelectJeepney) onSelectJeepney(jp.id, jp.assignedRouteId);
+                          onNavigateTab('map');
+                        }}
+                        className="flex-1 py-2 px-3 rounded-xl bg-[#800020] hover:bg-[#6b001a] text-white text-[11px] font-bold flex items-center justify-center space-x-1.5 shadow-2xs transition cursor-pointer active:scale-[0.99]"
+                      >
+                        <Navigation className="w-3.5 h-3.5 rotate-45" />
+                        <span>Track Live on Map</span>
+                      </button>
 
-                  {/* Route & Driver Details */}
-                  <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-100">
-                    <div className="flex items-center space-x-1.5 text-slate-600 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-[#800020] shrink-0" />
-                      <span className="truncate font-medium">
-                        {route ? `${route.routeCode || ''} ${route.name}` : jp.assignedRouteId || 'Unassigned'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center space-x-1.5 text-slate-600 truncate justify-end">
-                      <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate font-medium">
-                        {jp.currentDriverName || 'No Driver'}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab('map')}
+                        className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center space-x-1 transition cursor-pointer"
+                        title="View route corridor"
+                      >
+                        <Compass className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Corridor</span>
+                      </button>
                     </div>
                   </div>
-
-                  {/* Live Telemetry Bar if Online */}
-                  {isOnline ? (
-                    <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-100 font-mono">
-                      <span className="text-slate-500 flex items-center space-x-1">
-                        <Users className="w-3 h-3 text-slate-400" />
-                        <span className="font-semibold text-slate-800">{occupancy}</span>
-                        <span className="text-slate-400">/{capacity} pax</span>
-                      </span>
-
-                      <span className="text-slate-500 flex items-center space-x-1">
-                        <Gauge className="w-3 h-3 text-slate-400" />
-                        <span className="font-semibold text-slate-800">
-                          {tel?.speedKmh ? `${Math.round(tel.speedKmh)} km/h` : '0 km/h'}
-                        </span>
-                      </span>
-
-                      <div className="flex items-center space-x-1 text-[#800020] text-[10.5px] font-sans font-bold">
-                        <span>Track</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between text-[10.5px] pt-1.5 border-t border-slate-100 text-slate-500">
-                      <span className="flex items-center space-x-1 truncate">
-                        <MapPin className="w-3 h-3 text-amber-600 shrink-0" />
-                        <span className="truncate">
-                          Last seen: {tel?.lastUpdate ? formatRelativeTime(tel.lastUpdate) : jp.updatedAt ? formatRelativeTime(jp.updatedAt) : 'Offline'}
-                        </span>
-                      </span>
-                      <div className="flex items-center space-x-1 text-amber-800 font-bold shrink-0 ml-2">
-                        <span>Last Location</span>
-                        <ChevronRight className="w-3 h-3 text-amber-700" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
+                );
+              })
+            )}
+          </div>
         </div>
       </div>
     </div>

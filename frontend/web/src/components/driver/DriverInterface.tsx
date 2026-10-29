@@ -5,6 +5,7 @@ import { DriverMapScreen } from './DriverMapScreen';
 import { DriverDashboard } from './DriverDashboard';
 import { DriverProfileScreen } from './DriverProfileScreen';
 import { ForecastScreen } from '../forecast/ForecastScreen';
+import { ErrorBoundary } from '../ErrorBoundary';
 import { subscribeUserProfile } from '../../services/databaseService';
 
 interface DriverInterfaceProps {
@@ -51,7 +52,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({ user, onLogout
       {/* Active Tab Screen Area */}
       <div className="flex-1 w-full overflow-hidden relative">
         {activeTab === 'map' && (
-          <DriverMapScreen user={liveUser} onSelectTab={setActiveTab} />
+          <ErrorBoundary fallbackTitle="Driver Navigation Map">
+            <DriverMapScreen user={liveUser} onSelectTab={setActiveTab} />
+          </ErrorBoundary>
         )}
 
         {activeTab === 'dashboard' && (

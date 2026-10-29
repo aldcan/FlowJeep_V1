@@ -238,7 +238,7 @@ def handle_telemetry(text: str):
     with lock:
         cam_occ = max(0, state["cam_entry"] - state["cam_exit"])
     # Use IR occupancy if camera hasn't counted yet, or latest active count
-    occ = ir_occ if (state["cam_entry"] == 0 and state["cam_exit"] == 0) else cam_occ
+    occ = min(MAX_JEEPNEY_CAPACITY, max(0, ir_occ if (state["cam_entry"] == 0 and state["cam_exit"] == 0) else cam_occ))
     pct, cat = load_info(occ)
 
     payload = {

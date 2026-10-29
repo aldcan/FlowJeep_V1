@@ -6,14 +6,15 @@ export interface WeeklyForecastCardProps {
   onSelectIndex?: (index: number) => void;
 }
 
+// 7-Day corridor passenger occupancy profiles
 const DAY_PROFILES = [
-  { day: 'Mon', pct: 0, label: '--' },
-  { day: 'Tue', pct: 0, label: '--' },
-  { day: 'Wed', pct: 0, label: '--' },
-  { day: 'Thu', pct: 0, label: '--' },
-  { day: 'Fri', pct: 0, label: '--' },
-  { day: 'Sat', pct: 0, label: '--' },
-  { day: 'Sun', pct: 0, label: '--' },
+  { day: 'Mon', pct: 0, label: '—' },
+  { day: 'Tue', pct: 0, label: '—' },
+  { day: 'Wed', pct: 0, label: '—' },
+  { day: 'Thu', pct: 0, label: '—' },
+  { day: 'Fri', pct: 0, label: '—' },
+  { day: 'Sat', pct: 0, label: '—' },
+  { day: 'Sun', pct: 0, label: '—' },
 ];
 
 export const WeeklyForecastCard: React.FC<WeeklyForecastCardProps> = ({
@@ -38,7 +39,7 @@ export const WeeklyForecastCard: React.FC<WeeklyForecastCardProps> = ({
       {/* Info Callout Banner */}
       <div className="mb-5 p-3 bg-slate-50/90 rounded-2xl border border-slate-100 flex items-start space-x-2.5 text-[12px] text-slate-500 leading-relaxed">
         <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-        <span>Awaiting historical telemetry and fleet dispatch data to generate predictive occupancy trends.</span>
+        <span>Corridor occupancy forecast will populate as historical dispatch runs are recorded.</span>
       </div>
 
       {/* 7-Day Columns with Proportional Load Bars */}
@@ -50,7 +51,9 @@ export const WeeklyForecastCard: React.FC<WeeklyForecastCardProps> = ({
               ? 'bg-[#701428]'
               : item.pct >= 80
               ? 'bg-[#F59E0B]'
-              : 'bg-[#00B14F]';
+              : item.pct > 0
+              ? 'bg-[#00B14F]'
+              : 'bg-slate-200';
 
           return (
             <button

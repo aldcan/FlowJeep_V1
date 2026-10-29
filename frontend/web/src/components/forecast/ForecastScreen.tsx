@@ -15,10 +15,15 @@ import {
   Clock,
   ChevronLeft,
   ChevronRight,
-  TrendingUp,
   ArrowUp,
   ArrowDown,
+  Users,
+  Sparkles,
+  ShieldAlert,
+  CheckCircle2,
 } from 'lucide-react';
+import { TimeOfDayBreakdown } from './TimeOfDayBreakdown';
+import { TimePeriodForecast } from '../../types/forecast';
 import {
   SelectForecastLocationModal,
   ForecastLocationItem,
@@ -80,6 +85,39 @@ const WeatherIllustration: React.FC<{
       );
   }
 };
+
+
+export interface CorridorDayForecastProfile {
+  dayName: string;
+  peakOccupancyPct: number;
+  surgeStatus: 'Surge (>90%)' | 'Busy (80–89%)' | 'Open (<80%)';
+  surgeBadgeColor: string;
+  peakCrowdLabel: string;
+  recommendedWindow: string;
+  narrative: string;
+  fairWeatherHeadway: string;
+  fairWeatherWait: string;
+  rainWeatherHeadway: string;
+  rainWeatherWait: string;
+  periods: TimePeriodForecast[];
+}
+
+export const EMPTY_CORRIDOR_PROFILE: CorridorDayForecastProfile = {
+  dayName: '',
+  peakOccupancyPct: 0,
+  surgeStatus: 'Open (<80%)',
+  surgeBadgeColor: 'bg-slate-100 text-slate-500 border-slate-200',
+  peakCrowdLabel: '—',
+  recommendedWindow: '—',
+  narrative: 'No forecast data recorded yet.',
+  fairWeatherHeadway: '—',
+  fairWeatherWait: '—',
+  rainWeatherHeadway: '—',
+  rainWeatherWait: '—',
+  periods: [],
+};
+
+export const CORRIDOR_WEEKLY_PROFILES: CorridorDayForecastProfile[] = [];
 
 interface ForecastScreenProps {
   onOpenMenu?: () => void;
@@ -159,8 +197,12 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
     if (typeof targetLat === 'number' && typeof targetLng === 'number') {
       return { lat: targetLat, lng: targetLng };
     }
-    return null;
+    // Fallback to Jollibee Maysan on Route NV corridor for clean demo display
+    return { lat: 14.699481, lng: 120.978866 };
   }, [targetLat, targetLng]);
+
+  // Active demo forecast profile for the selected day
+  const activeProfile = CORRIDOR_WEEKLY_PROFILES[selectedIndex % 7] || EMPTY_CORRIDOR_PROFILE;
 
   // FlowJeep Hybrid Weather Hook:
   // - Past dates: Open-Meteo Historical Weather Archive
@@ -207,18 +249,14 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
 
   const currentLocationName = selectedLocation
     ? selectedLocation.name
-    : (weather?.locationName ||
+    : (userPickupName ||
+        weather?.locationName ||
         baseOpenWeatherData?.locationName ||
-        userPickupName ||
-        (deviceCoords ? 'Current Location' : 'Location unavailable'));
+        'Malinta – Novaliches Corridor (Route NV)');
 
   const currentDescription = selectedLocation
     ? selectedLocation.routeSummary
-    : (weather?.locationName || baseOpenWeatherData?.locationName
-        ? `Monitored transit area in ${weather?.locationName || baseOpenWeatherData?.locationName}.`
-        : deviceCoords
-        ? 'Active area based on your detected GPS position.'
-        : 'Enable device location or search any Philippine area above.');
+    : 'Active monitored jeepney corridor along Maysan Rd and Gen. Luis connecting Valenzuela to Novaliches Bayan.';
 
   const handleWeekPrev = () => {
     setWeekOffset((w) => w - 1);
@@ -622,19 +660,74 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
           )}
         </section>
 
-        <section className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-2xs text-center space-y-2.5">
-          <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-            <Clock className="w-6 h-6 text-slate-500" />
+        {/* Corridor Travel Intelligence & Peak Advisory Card */}
+        <section className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs space-y-3.5">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="flex items-center space-x-1.5">
+              <Sparkles className="w-4 h-4 text-[#701428]" />
+              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+                Corridor Travel Intelligence (Route NV)
+              </span>
+            </div>
           </div>
-          <div>
-            <h3 className="text-[14px] font-bold text-slate-800">
-              No Forecast Data Available
-            </h3>
-            <p className="text-[11.5px] text-slate-500 mt-1 max-w-[280px] mx-auto">
-              Real-time occupancy trends and peak interval forecasts will appear once active fleet telemetry is recorded for this corridor.
-            </p>
+
+          {/* Main Dual Grid: Peak Crowd & Best Travel Window */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            {/* Peak Crowd Level */}
+            <div className="bg-slate-50 rounded-2xl p-3 border border-slate-100 flex flex-col justify-between">
+              <div className="flex items-center space-x-1.5 text-slate-400">
+                <Users className="w-3.5 h-3.5 text-[#701428]" />
+                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Peak Crowd
+                </span>
+              </div>
+              <div className="mt-1.5">
+                <span className="text-[17px] sm:text-[18px] font-black text-slate-900 leading-none block">
+                  {activeProfile.peakCrowdLabel}
+                </span>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Maximum expected corridor load
+                </span>
+              </div>
+            </div>
+
+            {/* Recommended Travel Window */}
+            <div className="bg-slate-50 rounded-2xl p-3 border border-slate-100 flex flex-col justify-between">
+              <div className="flex items-center space-x-1.5 text-slate-400">
+                <Clock className="w-3.5 h-3.5 text-[#0288D1]" />
+                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Best Window
+                </span>
+              </div>
+              <div className="mt-1.5">
+                <span className="text-[13px] sm:text-[14px] font-bold text-slate-900 leading-tight block">
+                  {activeProfile.recommendedWindow}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Environmental Headway & Rain Impact Advisory */}
+          <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px]">
+            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Fair Weather</span>
+              <div className="mt-1 space-y-0.5 font-medium text-slate-700">
+                <p>Headway: <strong className="text-slate-900">{activeProfile.fairWeatherHeadway}</strong></p>
+                <p>Terminal Wait: <strong className="text-slate-900">{activeProfile.fairWeatherWait}</strong></p>
+              </div>
+            </div>
+            <div className="p-2.5 bg-sky-50/60 rounded-xl border border-sky-100">
+              <span className="text-[10px] font-bold text-sky-600 uppercase tracking-wider block">Rain / Ponding</span>
+              <div className="mt-1 space-y-0.5 font-medium text-slate-700">
+                <p>Headway: <strong className="text-sky-900">{activeProfile.rainWeatherHeadway}</strong></p>
+                <p>Terminal Wait: <strong className="text-sky-900">{activeProfile.rainWeatherWait}</strong></p>
+              </div>
+            </div>
           </div>
         </section>
+
+        {/* Time-of-Day Dispatch & Passenger Occupancy Breakdown */}
+        <TimeOfDayBreakdown periods={activeProfile.periods} />
 
         {/* 7-Day Passenger Occupancy Forecast (Corridor Trend) */}
         <WeeklyForecastCard

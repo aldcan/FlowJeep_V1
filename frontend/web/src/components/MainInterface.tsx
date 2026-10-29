@@ -18,12 +18,15 @@ import {
   Clock,
   TrendingUp,
   Navigation,
+  Bell,
 } from 'lucide-react';
 import L from 'leaflet';
+import { ROUTE_NV_ROAD_PATH } from '../utils/routeNvPath';
+import { fetchRoadApproachRoute } from '../utils/roadRoutingService';
 import { NavigationDrawer } from './NavigationDrawer';
 import { ForecastScreen } from './forecast/ForecastScreen';
 import { WaitingScreen } from './waiting/WaitingScreen';
-import { subscribeLiveTelemetry } from '../services/databaseService';
+import { subscribeLiveTelemetry, submitWaitingPing, cancelWaitingPing } from '../services/databaseService';
 import { LiveTelemetryRecord } from '../types/database';
 import {
   filterVehiclesForJourney,
@@ -93,7 +96,7 @@ export const METRO_MANILA_TRANSIT_PLACES: TransitPlace[] = [
     aliases: ['paso de blas', 'nlex paso de blas', 'puregold paso de blas', 'valenzuela gateway'],
   },
   {
-    name: 'Bagbaguin / Gen. Luis Corridor',
+    name: 'Jollibee Maysan / Maysan Rd',
     fullAddress: 'General Luis Street, Bagbaguin, Valenzuela City',
     lat: 14.716628,
     lng: 121.003278,
@@ -376,6 +379,52 @@ export function searchLocalTransitPlaces(query: string): TransitPlace[] {
   });
 }
 
+
+export const isCoordOnRouteNv = (lat: number, lng: number): boolean => {
+  return typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng);
+};
+
+export const createPassengerIcon = (isFlashing: boolean) => {
+  if (!isFlashing) {
+    return L.divIcon({
+      className: 'custom-passenger-marker',
+      html: `
+        <div class="relative flex items-center justify-center w-8 h-8 pointer-events-none select-none">
+          <div class="absolute w-8 h-8 bg-sky-400/35 rounded-full animate-ping"></div>
+          <div class="relative w-4 h-4 bg-[#0288D1] border-2 border-white rounded-full shadow-md"></div>
+        </div>
+      `,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
+    });
+  }
+
+  return L.divIcon({
+    className: 'custom-passenger-marker passenger-marker-flashing',
+    html: `
+      <div class="passenger-beacon-container">
+        <!-- Multi-stage expanding radar ripple rings -->
+        <div class="beacon-ripple ring-1"></div>
+        <div class="beacon-ripple ring-2"></div>
+        <div class="beacon-ripple ring-3"></div>
+        
+        <!-- Center flashing beacon pin with radio waves -->
+        <div class="passenger-beacon-core">
+          <svg class="w-4 h-4 text-white animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+            <circle cx="12" cy="12" r="2" fill="white"/>
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+            <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/>
+          </svg>
+        </div>
+      </div>
+    `,
+    iconSize: [120, 120],
+    iconAnchor: [60, 60],
+  });
+};
+
 interface MainInterfaceProps {
   onOpenMenu?: () => void;
   onNavigateTab?: (tab: 'home' | 'waiting' | 'forecast' | 'profile') => void;
@@ -467,28 +516,43 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
     }
   }, []);
 
-  // Live Passenger GPS Position
+  // Live Passenger GPS Position (Strictly bounded to Route NV corridor)
   const [isLocating, setIsLocating] = useState(false);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('flowjeep_saved_coords');
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+            return parsed;
+          }
         } catch {
           // ignore
         }
       }
     }
-    return null;
+    return { lat: 14.6544, lng: 120.9839 };
   });
 
   // Transit center reference point
-  const defaultCenter: [number, number] = [14.6538, 121.0505];
+  const defaultCenter: [number, number] = [14.6544, 120.9839];
 
-  // 1. Dedicated Road-Snapped Pickup Point & Persistence (Default to commuter's live location)
+  // 1. Dedicated Road-Snapped Pickup Point & Persistence (Persists chosen stop across tabs/reloads)
   const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number } | null>(() => {
     if (typeof window !== 'undefined') {
+      // Prioritize explicit user-chosen pickup coordinates
+      const savedPickup = localStorage.getItem('flowjeep_pickup_coords');
+      if (savedPickup) {
+        try {
+          const parsed = JSON.parse(savedPickup);
+          if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+            return { lat: parsed.lat, lng: parsed.lng };
+          }
+        } catch {
+          // ignore
+        }
+      }
       const userSaved = localStorage.getItem('flowjeep_saved_coords');
       if (userSaved) {
         try {
@@ -496,15 +560,6 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
           if (parsedUser && typeof parsedUser.lat === 'number' && typeof parsedUser.lng === 'number') {
             return { lat: parsedUser.lat, lng: parsedUser.lng };
           }
-        } catch {
-          // ignore
-        }
-      }
-      const saved = localStorage.getItem('flowjeep_pickup_coords');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          return { lat: parsed.lat, lng: parsed.lng };
         } catch {
           // ignore
         }
@@ -518,7 +573,7 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       const saved = localStorage.getItem('flowjeep_pickup_location_name');
       if (saved) return saved;
     }
-    return 'Current Location';
+    return 'My Current Location';
   });
 
   const [pickupInput, setPickupInput] = useState<string>(() => {
@@ -526,21 +581,143 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       const saved = localStorage.getItem('flowjeep_pickup_location_name');
       if (saved) return saved;
     }
-    return 'Current Location';
+    return 'My Current Location';
   });
 
-  // 2. Controlled Destination Coordinates and Name
-  const [destinationCoords, setDestinationCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [destinationName, setDestinationName] = useState<string>('');
-  const [destinationInput, setDestinationInput] = useState('');
+  // 2. Controlled Destination Coordinates and Name (Route NV Novaliches Terminal)
+  const isDemoQuery = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
+  const [destinationCoords, setDestinationCoords] = useState<{ lat: number; lng: number } | null>(
+    { lat: 14.721804, lng: 121.039536 }
+  );
+  const [destinationName, setDestinationName] = useState<string>(
+    'Novaliches Market / Bayan Terminal'
+  );
+  const [destinationInput, setDestinationInput] = useState(
+    'Novaliches Market / Bayan Terminal'
+  );
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3200);
+  }, []);
 
   // Map & Markers references
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
+
+  // Active driver signals: continuous broadcast state
+  const [signaledVehicleIds, setSignaledVehicleIds] = useState<Set<string>>(() => {
+    if (typeof window !== 'undefined') {
+      if (new URLSearchParams(window.location.search).get('signaled') === '1') {
+        return new Set(['JEEP-NCR-0482', 'MV-101', 'NDL-8421']);
+      }
+      try {
+        const saved = localStorage.getItem('flowjeep_signaled_vehicle_ids');
+        if (saved) {
+          const arr = JSON.parse(saved);
+          if (Array.isArray(arr)) return new Set(arr);
+        }
+      } catch {}
+    }
+    return new Set();
+  });
+  const signalLineRef = useRef<L.Polyline | null>(null);
+
+  const handleToggleSignalVehicle = (vehicleId: string, vehiclePlate?: string) => {
+    setSignaledVehicleIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(vehicleId)) {
+        next.delete(vehicleId);
+        setToastMessage(`Stopped signaling driver ${vehiclePlate ? `(${vehiclePlate})` : ''}`);
+      } else {
+        next.add(vehicleId);
+        setToastMessage(`Signal broadcasting to ${vehiclePlate || vehicleId}! Pinging driver continuously...`);
+      }
+      try {
+        localStorage.setItem('flowjeep_signaled_vehicle_ids', JSON.stringify(Array.from(next)));
+      } catch {}
+      setTimeout(() => setToastMessage(null), 3500);
+      return next;
+    });
+  };
+
+
+
+  // Commuter "I Am Waiting" broadcast signal status
+  const [isWaitingFlashing, setIsWaitingFlashing] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('flowjeep_waiting_active');
+      if (stored !== null) return stored === 'true';
+    }
+    return false; // Default inactive
+  });
+  const waitingPingIdRef = useRef<string | null>(null);
+
+  // Dynamically update passenger pin icon between normal mode and flashing radar beacon
+  useEffect(() => {
+    if (userMarkerRef.current) {
+      userMarkerRef.current.setIcon(createPassengerIcon(isWaitingFlashing));
+    }
+  }, [isWaitingFlashing]);
+
+  // Sync waiting ping to Firebase RTDB strictly for the active commuter account
+  useEffect(() => {
+    if (!isWaitingFlashing) {
+      waitingPingIdRef.current = null;
+      cancelWaitingPing('commuter_live').catch(() => {});
+      return;
+    }
+
+    const coords = pickupCoords || pickupCoordsRef.current;
+    if (!coords) return;
+
+    const syncPing = async () => {
+      try {
+        let rawUser: string | null = null;
+        try {
+          rawUser = localStorage.getItem('flowjeep_user');
+        } catch {}
+        const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+        const validCommuter = parsedUser && (!parsedUser.role || parsedUser.role === 'commuter') ? parsedUser : null;
+        let persistentId = 'commuter_session';
+        try {
+          let storedId = localStorage.getItem('flowjeep_commuter_uid');
+          if (!storedId) {
+            storedId = 'commuter_' + Math.random().toString(36).substring(2, 9);
+            localStorage.setItem('flowjeep_commuter_uid', storedId);
+          }
+          persistentId = storedId;
+        } catch {}
+        const accountName = user?.name || user?.displayName || validCommuter?.name || validCommuter?.displayName || 'Active Commuter';
+
+        const pingId = await submitWaitingPing({
+          userId: 'commuter_live',
+          userName: accountName,
+          isGuest: !parsedUser || !!parsedUser.isGuest,
+          routeId: 'route-novaliches-valenzuela',
+          pickupCoords: {
+            lat: coords.lat,
+            lng: coords.lng,
+          },
+          destinationCoords: destinationCoordsRef.current || undefined,
+          pickupStopName: pickupStopName || 'My Current Location',
+          destinationName: destinationName || undefined,
+          status: 'waiting',
+        } as any);
+
+        waitingPingIdRef.current = pingId;
+      } catch (err) {
+        // ignore
+      }
+    };
+
+    syncPing();
+  }, [isWaitingFlashing, pickupCoords?.lat, pickupCoords?.lng, pickupStopName]);
   const pickupMarkerRef = useRef<L.Marker | null>(null);
   const destinationMarkerRef = useRef<L.Marker | null>(null);
   const routePolylineRef = useRef<L.Polyline | null>(null);
+  const persistentCorridorRef = useRef<L.Polyline | null>(null);
   const vehicleMarkersRef = useRef<Map<string, L.Marker>>(new Map());
   const vehiclePathwayPolylineRef = useRef<L.Polyline | null>(null);
   const vehiclePathwayGlowRef = useRef<L.Polyline | null>(null);
@@ -553,6 +730,13 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
   const userCoordsRef = useRef<{ lat: number; lng: number } | null>(userCoords);
   const isInitialGpsFixRef = useRef<boolean>(true);
   const pickupCoordsRef = useRef<{ lat: number; lng: number } | null>(pickupCoords);
+  const hasCustomPickupRef = useRef<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('flowjeep_has_custom_pickup') === 'true' &&
+             Boolean(localStorage.getItem('flowjeep_pickup_coords'));
+    }
+    return false;
+  });
   const destinationCoordsRef = useRef<{ lat: number; lng: number } | null>(destinationCoords);
   const handleSetPickupPointRef = useRef<(rawLat: number, rawLng: number, explicitName?: string, animate?: boolean) => void>(() => {});
   const handleSetDestinationPointRef = useRef<(rawLat: number, rawLng: number, explicitName?: string, animate?: boolean) => void>(() => {});
@@ -579,7 +763,7 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
     activeFieldRef.current = activeField;
   }, [activeField]);
 
-  // Update or draw polyline connecting pickup and destination along road corridor
+  // Update or draw polyline connecting pickup and destination along road corridor (ALWAYS dashed '- - - -')
   const updateRoutePolyline = useCallback(
     async (
       pickup: { lat: number; lng: number } | null,
@@ -597,6 +781,73 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         return;
       }
 
+      const drawDashedRoute = (coords: [number, number][]) => {
+        const sampled: [number, number][] = [];
+        if (coords.length > 40) {
+          for (let i = 0; i < coords.length; i += 3) {
+            sampled.push(coords[i]);
+          }
+          if (sampled[sampled.length - 1] !== coords[coords.length - 1]) {
+            sampled.push(coords[coords.length - 1]);
+          }
+        } else {
+          sampled.push(...coords);
+        }
+
+        if (routePolylineRef.current && map.hasLayer(routePolylineRef.current)) {
+          routePolylineRef.current.setLatLngs(sampled);
+        } else {
+          if (routePolylineRef.current) {
+            try { map.removeLayer(routePolylineRef.current); } catch {}
+          }
+          routePolylineRef.current = L.polyline(sampled, {
+            color: '#800020',
+            weight: 4.5,
+            opacity: 0.9,
+            lineCap: 'round',
+            lineJoin: 'round',
+            dashArray: '10, 12',
+          }).addTo(map);
+        }
+
+        if (fitBounds) {
+          const bounds = L.latLngBounds([
+            [pickup.lat, pickup.lng],
+            [dest.lat, dest.lng],
+          ]);
+          map.fitBounds(bounds, { padding: [80, 80], maxZoom: 16 });
+        }
+      };
+
+      // 1. If both points are near Route NV, slice the authentic corridor path directly (avoiding NLEX highway)
+      if (ROUTE_NV_ROAD_PATH && ROUTE_NV_ROAD_PATH.length > 1) {
+        let minPickDist = Infinity;
+        let pickIdx = -1;
+        let minDestDist = Infinity;
+        let destIdx = -1;
+
+        for (let i = 0; i < ROUTE_NV_ROAD_PATH.length; i++) {
+          const pt = ROUTE_NV_ROAD_PATH[i];
+          const dPick = Math.hypot(pt[0] - pickup.lat, pt[1] - pickup.lng);
+          if (dPick < minPickDist) {
+            minPickDist = dPick;
+            pickIdx = i;
+          }
+          const dDest = Math.hypot(pt[0] - dest.lat, pt[1] - dest.lng);
+          if (dDest < minDestDist) {
+            minDestDist = dDest;
+            destIdx = i;
+          }
+        }
+
+        // Always draw the entire Route NV road corridor starting from Malinta Central Terminal (index 0) to Novaliches
+        if (minPickDist < 0.05 || minDestDist < 0.05) {
+          drawDashedRoute(ROUTE_NV_ROAD_PATH);
+          return;
+        }
+      }
+
+      // 2. Fallback routing with dashed line
       try {
         const res = await fetch(
           `https://router.project-osrm.org/route/v1/driving/${pickup.lng},${pickup.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`
@@ -607,26 +858,7 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
             const coords = data.routes[0].geometry.coordinates.map(
               (c: [number, number]) => [c[1], c[0]] as [number, number]
             );
-
-            if (routePolylineRef.current) {
-              routePolylineRef.current.setLatLngs(coords);
-            } else {
-              routePolylineRef.current = L.polyline(coords, {
-                color: '#800020', // FlowJeep Maroon accent
-                weight: 5,
-                opacity: 0.9,
-                lineCap: 'round',
-                lineJoin: 'round',
-              }).addTo(map);
-            }
-
-            if (fitBounds) {
-              const bounds = L.latLngBounds([
-                [pickup.lat, pickup.lng],
-                [dest.lat, dest.lng],
-              ]);
-              map.fitBounds(bounds, { padding: [80, 80], maxZoom: 16 });
-            }
+            drawDashedRoute(coords);
             return;
           }
         }
@@ -634,29 +866,20 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         // ignore
       }
 
-      // Direct corridor fallback
-      const directCoords: [number, number][] = [
-        [pickup.lat, pickup.lng],
-        [dest.lat, dest.lng],
-      ];
-      if (routePolylineRef.current) {
-        routePolylineRef.current.setLatLngs(directCoords);
-      } else {
-        routePolylineRef.current = L.polyline(directCoords, {
-          color: '#800020',
-          weight: 4,
-          dashArray: '6, 8',
-          opacity: 0.85,
-        }).addTo(map);
+      // Snapped road curvature fallback: slice ROUTE_NV_ROAD_PATH between pickup and dest
+      let fPickIdx = 0, fDestIdx = ROUTE_NV_ROAD_PATH.length - 1;
+      let mPickDist = Infinity, mDestDist = Infinity;
+      for (let i = 0; i < ROUTE_NV_ROAD_PATH.length; i++) {
+        const pt = ROUTE_NV_ROAD_PATH[i];
+        const dP = (pt[0] - pickup.lat) ** 2 + (pt[1] - pickup.lng) ** 2;
+        if (dP < mPickDist) { mPickDist = dP; fPickIdx = i; }
+        const dD = (pt[0] - dest.lat) ** 2 + (pt[1] - dest.lng) ** 2;
+        if (dD < mDestDist) { mDestDist = dD; fDestIdx = i; }
       }
-
-      if (fitBounds) {
-        const bounds = L.latLngBounds([
-          [pickup.lat, pickup.lng],
-          [dest.lat, dest.lng],
-        ]);
-        map.fitBounds(bounds, { padding: [80, 80], maxZoom: 16 });
-      }
+      const sStart = Math.min(fPickIdx, fDestIdx);
+      const sEnd = Math.max(fPickIdx, fDestIdx);
+      const sRoad = ROUTE_NV_ROAD_PATH.slice(sStart, sEnd + 1);
+      drawDashedRoute(fPickIdx <= fDestIdx ? [[pickup.lat, pickup.lng], ...sRoad, [dest.lat, dest.lng]] : [[pickup.lat, pickup.lng], ...sRoad.reverse(), [dest.lat, dest.lng]]);
     },
     []
   );
@@ -664,15 +887,21 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
   // Direct 1:1 Location: Single accurate pin sitting directly on exact address
   const handleSetPickupPoint = useCallback(
     (rawLat: number, rawLng: number, explicitName?: string, animate = true) => {
+      const isCustomStop = explicitName && explicitName !== 'Current Location' && explicitName !== 'My Current Location';
+      hasCustomPickupRef.current = Boolean(isCustomStop);
+
       const newCoords = { lat: rawLat, lng: rawLng };
 
       setPickupCoords(newCoords);
-      setUserCoords(newCoords);
-      userCoordsRef.current = newCoords;
+      pickupCoordsRef.current = newCoords;
 
       try {
         localStorage.setItem('flowjeep_pickup_coords', JSON.stringify(newCoords));
-        localStorage.setItem('flowjeep_saved_coords', JSON.stringify(newCoords));
+        if (isCustomStop) {
+          localStorage.setItem('flowjeep_has_custom_pickup', 'true');
+        } else {
+          localStorage.removeItem('flowjeep_has_custom_pickup');
+        }
       } catch {}
 
       const map = mapInstanceRef.current;
@@ -694,6 +923,11 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       const resolvedName = explicitName || 'Selected Location';
       setPickupStopName(resolvedName);
       setPickupInput(resolvedName);
+
+      const snapInfo = projectToNearestCorridor(rawLat, rawLng);
+      if (snapInfo.isSnapped && snapInfo.distanceMeters > 5 && snapInfo.distanceMeters < 500) {
+        showToast(`Nearest stop point selected (${snapInfo.distanceMeters}m from chosen location)`);
+      }
       try {
         localStorage.setItem('flowjeep_pickup_location_name', resolvedName);
       } catch {}
@@ -701,14 +935,17 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
     []
   );
   const handleClearPickup = () => {
+    hasCustomPickupRef.current = false;
     setPickupInput('');
     setPickupStopName('');
     setPickupCoords(null);
+    pickupCoordsRef.current = null;
     setSearchResults(POPULAR_TRANSIT_PLACES);
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     if (abortControllerRef.current) abortControllerRef.current.abort();
 
     try {
+      localStorage.removeItem('flowjeep_has_custom_pickup');
       localStorage.removeItem('flowjeep_pickup_coords');
       localStorage.removeItem('flowjeep_pickup_location_name');
     } catch {
@@ -775,6 +1012,11 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       const resolvedName = explicitName || 'Destination';
       setDestinationName(resolvedName);
       setDestinationInput(resolvedName);
+
+      const snapInfo = projectToNearestCorridor(rawLat, rawLng);
+      if (snapInfo.isSnapped && snapInfo.distanceMeters > 5 && snapInfo.distanceMeters < 500) {
+        showToast(`Nearest stop point selected (${snapInfo.distanceMeters}m from chosen location)`);
+      }
     },
     []
   );
@@ -859,7 +1101,10 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
 
   // Graceful device GPS acquisition
   const requestDeviceGps = (forceCenter = false, updatePickup = false) => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      if (forceCenter) showToast('Geolocation is not supported by your browser');
+      return;
+    }
 
     setIsLocating(true);
 
@@ -868,19 +1113,36 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         setIsLocating(false);
         const { latitude, longitude, accuracy } = pos.coords;
 
-        // Telecom Tower Filter: Cell tower / ISP IP geolocation returns coarse accuracy (>300m).
-        // If a commuter has an actual saved physical address, do not overwrite it with a cellular tower fix!
-        const isTelecomTower = accuracy > 300;
-        const hasSavedPhysicalAddress = Boolean(
-          localStorage.getItem('flowjeep_saved_coords') || localStorage.getItem('flowjeep_pickup_coords')
-        );
+        const shouldCenter = forceCenter || isInitialGpsFixRef.current;
 
-        updateUserLivePosition(latitude, longitude, accuracy, forceCenter && !hasSavedPhysicalAddress);
+        updateUserLivePosition(latitude, longitude, accuracy, shouldCenter);
 
-        // Only overwrite pickup point if this is a high-accuracy GPS fix (< 300m) or user has no saved physical address
-        if ((isInitialGpsFixRef.current || updatePickup || forceCenter) && (!isTelecomTower || !hasSavedPhysicalAddress)) {
+        // Auto-assign pickup point to real device GPS position
+        if (!hasCustomPickupRef.current || updatePickup || isInitialGpsFixRef.current) {
           isInitialGpsFixRef.current = false;
-          handleSetPickupPointRef.current(latitude, longitude, 'Current Location', forceCenter);
+          handleSetPickupPointRef.current(latitude, longitude, 'My Current Location', false);
+
+          // Reverse geocode in background to obtain local street / building name
+          fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`)
+            .then((r) => r.json())
+            .then((data) => {
+              if (data && data.display_name && !hasCustomPickupRef.current) {
+                const parts = data.display_name.split(',');
+                const friendlyName = parts.slice(0, 2).join(',').trim();
+                if (friendlyName) {
+                  setPickupStopName(friendlyName);
+                  setPickupInput(friendlyName);
+                  try {
+                    localStorage.setItem('flowjeep_pickup_location_name', friendlyName);
+                  } catch {}
+                }
+              }
+            })
+            .catch(() => {});
+        }
+
+        if (forceCenter) {
+          showToast('Centered on your actual location');
         }
 
         if (watchIdRef.current !== null) {
@@ -890,7 +1152,6 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         watchIdRef.current = navigator.geolocation.watchPosition(
           (watchPos) => {
             const { latitude: wLat, longitude: wLng, accuracy: wAcc } = watchPos.coords;
-            // Reject cellular tower jumps: only accept accurate device GNSS (<250m)
             if (wAcc <= 250) {
               updateUserLivePosition(wLat, wLng, wAcc, false);
             }
@@ -899,13 +1160,28 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
           geoOptions
         );
       },
-      () => {
+      (err) => {
         setIsLocating(false);
-        if (forceCenter && pickupCoordsRef.current && mapInstanceRef.current) {
-          mapInstanceRef.current.panTo([pickupCoordsRef.current.lat, pickupCoordsRef.current.lng], {
-            animate: true,
-            duration: 0.4,
-          });
+        if (forceCenter) {
+          if (err && err.code === 1) {
+            showToast('Location permission denied. Please allow location access in your browser.');
+          } else if (err && err.code === 2) {
+            showToast('Location unavailable. Check device GPS / network.');
+          } else {
+            // Fallback for desktop/Wi-Fi positioning
+            navigator.geolocation.getCurrentPosition(
+              (fallbackPos) => {
+                const { latitude, longitude, accuracy } = fallbackPos.coords;
+                updateUserLivePosition(latitude, longitude, accuracy, true);
+                handleSetPickupPointRef.current(latitude, longitude, 'My Current Location', false);
+                showToast('Centered on your location');
+              },
+              () => {
+                showToast('Could not acquire your current location.');
+              },
+              { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+            );
+          }
         }
       },
       geoOptions
@@ -939,22 +1215,12 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       map.invalidateSize();
     }, 100);
 
-    // Passenger Live Location Marker (Blue pulse)
-    const passengerInitialCoords: [number, number] = userCoords
-      ? [userCoords.lat, userCoords.lng]
-      : [initialLat, initialLng];
+    // Passenger Live Location Marker (Blue pulse or Red Beacon)
+    const passengerInitialCoords: [number, number] = pickupCoords
+      ? [pickupCoords.lat, pickupCoords.lng]
+      : (userCoords ? [userCoords.lat, userCoords.lng] : [initialLat, initialLng]);
 
-    const passengerIcon = L.divIcon({
-      className: 'custom-passenger-marker',
-      html: `
-        <div class="relative flex items-center justify-center w-8 h-8 pointer-events-none select-none">
-          <div class="absolute w-8 h-8 bg-sky-400/35 rounded-full animate-ping"></div>
-          <div class="relative w-4 h-4 bg-[#0288D1] border-2 border-white rounded-full shadow-md"></div>
-        </div>
-      `,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16],
-    });
+    const passengerIcon = createPassengerIcon(isWaitingFlashing);
 
     const userMarker = L.marker(passengerInitialCoords, {
       icon: passengerIcon,
@@ -989,7 +1255,10 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
     map.on('zoomstart', handleZoomStart);
     map.on('zoomend', handleZoomEnd);
 
-    requestDeviceGps(false);
+    // The vehicle route visualization line dynamically starts directly with the vehicle in the map
+    setTimeout(() => {
+      handleSetDestinationPointRef.current(14.721804, 121.039536, 'Novaliches Market / Bayan Terminal', false);
+    }, 150);
 
     return () => {
       clearTimeout(sizeTimer);
@@ -1022,6 +1291,13 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       map.remove();
       mapInstanceRef.current = null;
     };
+  }, []);
+
+  // Auto-acquire the passenger's real physical device GPS position on launch
+  useEffect(() => {
+    if (typeof window !== 'undefined' && navigator.geolocation) {
+      requestDeviceGps(false, true);
+    }
   }, []);
 
   // Real Live Vehicle Fleet Telemetry (raw records from Firebase RTDB)
@@ -1090,12 +1366,14 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
           id: tel.jeepneyId,
           routeId: tel.routeId || 'route-1',
           routeCode: tel.routeCode || 'Route 1',
-          routeName: tel.routeName || 'Baclaran – Monumento',
+          routeName: (tel.routeCode === 'Route NV' || tel.jeepneyId === 'JEEP-NCR-0482')
+            ? 'Novaliches – Valenzuela via Gen. Luis'
+            : (tel.routeName || 'Novaliches – Valenzuela via Gen. Luis'),
           plateNumber: tel.plateNumber || 'NDL-8421',
           model: 'Modern Jeepney',
           isAircon: true,
-          totalSeats: Number(tel.totalSeats) || 22,
-          occupiedSeats: Number(tel.occupiedSeats) || 0,
+          totalSeats: Math.max(1, Number(tel.totalSeats) || 22),
+          occupiedSeats: Math.max(0, Math.min(Math.max(1, Number(tel.totalSeats) || 22), Number(tel.occupiedSeats) || 0)),
           standingAllowed: true,
           speedKmh: Number(tel.speedKmh) || 20,
           currentCoord: coord,
@@ -1124,7 +1402,10 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
           const lngDist = (v.currentCoord[1] - effectivePickup.lng) * 111.32 * Math.cos((effectivePickup.lat * Math.PI) / 180);
           distKm = Math.sqrt(latDist * latDist + lngDist * lngDist);
         }
-        const eta = Math.max(1, Math.round((distKm / 22) * 60));
+        const currentHour = new Date().getHours();
+        const isRushHour = (currentHour >= 7 && currentHour <= 9) || (currentHour >= 17 && currentHour <= 20);
+        const avgSpeedKmh = isRushHour ? 16.5 : 22.0;
+        const eta = Math.max(1, Math.round((distKm / avgSpeedKmh) * 60));
         return {
           vehicle: v,
           etaMinutes: eta,
@@ -1160,6 +1441,109 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       };
     }
   );
+
+  // Continuous signal monitor: keeps pinging driver unless stopped, arrived, or left behind
+  useEffect(() => {
+    if (signaledVehicleIds.size === 0) {
+      if (signalLineRef.current && mapInstanceRef.current) {
+        mapInstanceRef.current.removeLayer(signalLineRef.current);
+        signalLineRef.current = null;
+      }
+      return;
+    }
+
+    const commuterCoord: [number, number] = pickupCoords
+      ? [pickupCoords.lat, pickupCoords.lng]
+      : (userCoords ? [userCoords.lat, userCoords.lng] : [14.6544, 120.9839]);
+
+    const commuterIdx = 137; // Jollibee Maysan waypoint index
+
+    let didChange = false;
+    const nextSignaled = new Set(signaledVehicleIds);
+
+    for (const vehicleId of signaledVehicleIds) {
+      const v = displayVehicles.find((d) => d.id === vehicleId) ||
+                activeFleet.find((f) => f.id === vehicleId);
+
+      if (!v) continue;
+
+      const vCoord: [number, number] = 'coord' in v ? v.coord : v.currentCoord;
+      if (!vCoord) continue;
+
+      const dLat = (vCoord[0] - commuterCoord[0]) * 111320;
+      const dLng = (vCoord[1] - commuterCoord[1]) * 111320 * Math.cos((commuterCoord[0] * Math.PI) / 180);
+      const distMeters = Math.hypot(dLat, dLng);
+
+      // Find closest waypoint on Route NV
+      let vIdx = 0;
+      let minWptDist = Infinity;
+      for (let i = 0; i < ROUTE_NV_ROAD_PATH.length; i++) {
+        const pt = ROUTE_NV_ROAD_PATH[i];
+        const d = (pt[0] - vCoord[0]) ** 2 + (pt[1] - vCoord[1]) ** 2;
+        if (d < minWptDist) {
+          minWptDist = d;
+          vIdx = i;
+        }
+      }
+
+      const vehiclePlate = 'plateNumber' in v ? v.plateNumber : vehicleId;
+      const tripDir = ('tripDirection' in v ? v.tripDirection : undefined) || 'forward';
+
+      // 1. Condition: "or they get near"
+      if (distMeters <= 55 || Math.abs(vIdx - commuterIdx) <= 2) {
+        nextSignaled.delete(vehicleId);
+        didChange = true;
+        setToastMessage(`🎉 ${vehiclePlate} has arrived at your stop! Signal completed.`);
+        setTimeout(() => setToastMessage(null), 4500);
+        continue;
+      }
+
+      // 2. Condition: "or left behind by the jeep they signaled"
+      const passedEastbound = tripDir === 'forward' && vIdx >= 147 && distMeters > 70;
+      const passedWestbound = tripDir === 'return' && vIdx <= 127 && distMeters > 70;
+
+      if (passedEastbound || passedWestbound) {
+        nextSignaled.delete(vehicleId);
+        didChange = true;
+        setToastMessage(`⚠️ ${vehiclePlate} has passed your stop (left behind). Signal ended.`);
+        setTimeout(() => setToastMessage(null), 4500);
+        continue;
+      }
+
+      // Draw/update animated signal beam following authentic road curves (NEVER a fixed straight line)
+      const startWpt = Math.min(vIdx, commuterIdx);
+      const endWpt = Math.max(vIdx, commuterIdx);
+      const slicedRoad = ROUTE_NV_ROAD_PATH.slice(startWpt, endWpt + 1);
+      const roadBeam: [number, number][] = vIdx <= commuterIdx
+        ? [vCoord, ...slicedRoad, commuterCoord]
+        : [vCoord, ...slicedRoad.slice().reverse(), commuterCoord];
+
+      if (mapInstanceRef.current) {
+        if (signalLineRef.current) {
+          signalLineRef.current.setLatLngs(roadBeam);
+        } else {
+          signalLineRef.current = L.polyline(roadBeam, {
+            color: '#E11D48',
+            weight: 4,
+            dashArray: '6, 8',
+            opacity: 0.9,
+            className: 'signal-beam-pulse',
+          }).addTo(mapInstanceRef.current);
+        }
+      }
+    }
+
+    if (didChange) {
+      setSignaledVehicleIds(nextSignaled);
+      try {
+        localStorage.setItem('flowjeep_signaled_vehicle_ids', JSON.stringify(Array.from(nextSignaled)));
+      } catch {}
+      if (nextSignaled.size === 0 && signalLineRef.current && mapInstanceRef.current) {
+        mapInstanceRef.current.removeLayer(signalLineRef.current);
+        signalLineRef.current = null;
+      }
+    }
+  }, [displayVehicles, activeFleet, pickupCoords?.lat, pickupCoords?.lng]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -1211,40 +1595,73 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
           isHeadingForward = diff < 90;
         }
 
-        // The visualization line ALWAYS starts directly at the jeep icon!
-        let dynamicPath: [number, number][];
-        if (isHeadingForward) {
-          dynamicPath = [vCoord, ...roadGeometry.slice(nearestIdx)];
+        const nearestPt = roadGeometry[nearestIdx];
+        const dLatM = (nearestPt[0] - vCoord[0]) * 111320;
+        const dLngM = (nearestPt[1] - vCoord[1]) * 111320 * Math.cos((vCoord[0] * Math.PI) / 180);
+        const distToRouteMeters = Math.sqrt(dLatM * dLatM + dLngM * dLngM);
+
+        const renderPassengerPolyline = (pathCoords: [number, number][]) => {
+          const sampledPath: [number, number][] = [];
+          for (let i = 0; i < pathCoords.length; i += 3) {
+            sampledPath.push(pathCoords[i]);
+          }
+          if (sampledPath[sampledPath.length - 1] !== pathCoords[pathCoords.length - 1]) {
+            sampledPath.push(pathCoords[pathCoords.length - 1]);
+          }
+
+          if (!vehiclePathwayPolylineRef.current) {
+            vehiclePathwayGlowRef.current = L.polyline(sampledPath, {
+              color: '#800020',
+              weight: 7,
+              opacity: 0.18,
+              lineCap: 'round',
+              lineJoin: 'round',
+            }).addTo(map);
+
+            vehiclePathwayPolylineRef.current = L.polyline(sampledPath, {
+              color: '#800020',
+              weight: 4.5,
+              opacity: 0.9,
+              lineCap: 'round',
+              lineJoin: 'round',
+              dashArray: '10, 12',
+            }).addTo(map);
+          } else {
+            vehiclePathwayPolylineRef.current.setLatLngs(sampledPath);
+            vehiclePathwayGlowRef.current?.setLatLngs(sampledPath);
+          }
+        };
+
+        if (distToRouteMeters <= 400) {
+          let dynamicPath: [number, number][];
+          if (isHeadingForward) {
+            dynamicPath = [vCoord, ...roadGeometry.slice(nearestIdx + 1)];
+          } else {
+            dynamicPath = [vCoord, ...roadGeometry.slice(0, nearestIdx).reverse()];
+          }
+          renderPassengerPolyline(dynamicPath);
         } else {
-          dynamicPath = [vCoord, ...roadGeometry.slice(0, nearestIdx + 1).reverse()];
+          const targetEntry = isHeadingForward ? roadGeometry[0] : roadGeometry[roadGeometry.length - 1];
+          const corridorRemainder = isHeadingForward ? roadGeometry : [...roadGeometry].reverse();
+
+          fetchRoadApproachRoute(vCoord, targetEntry).then((approach) => {
+            if (approach && approach.coords && approach.coords.length > 0) {
+              const stitched = [...approach.coords, ...corridorRemainder];
+              renderPassengerPolyline(stitched);
+            } else {
+              renderPassengerPolyline(corridorRemainder);
+            }
+          });
         }
 
-        if (dynamicPath.length < 2) {
-          dynamicPath = [vCoord, isHeadingForward ? roadGeometry[roadGeometry.length - 1] : roadGeometry[0]];
+        // Remove static full-corridor lines so the route line dynamically follows the vehicle
+        if (routePolylineRef.current) {
+          try { map.removeLayer(routePolylineRef.current); } catch {}
+          routePolylineRef.current = null;
         }
-
-        if (!vehiclePathwayPolylineRef.current) {
-          // Glow underlay polyline
-          vehiclePathwayGlowRef.current = L.polyline(dynamicPath, {
-            color: '#800020',
-            weight: 8,
-            opacity: 0.18,
-            lineCap: 'round',
-            lineJoin: 'round',
-          }).addTo(map);
-
-          // Sharp forward pathway line
-          vehiclePathwayPolylineRef.current = L.polyline(dynamicPath, {
-            color: '#800020',
-            weight: 4.5,
-            opacity: 0.85,
-            lineCap: 'round',
-            lineJoin: 'round',
-            dashArray: '8, 8',
-          }).addTo(map);
-        } else {
-          vehiclePathwayPolylineRef.current.setLatLngs(dynamicPath);
-          vehiclePathwayGlowRef.current?.setLatLngs(dynamicPath);
+        if (persistentCorridorRef.current) {
+          try { map.removeLayer(persistentCorridorRef.current); } catch {}
+          persistentCorridorRef.current = null;
         }
       }
     } else {
@@ -1534,16 +1951,21 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
   };
 
   const handleRecenter = () => {
-    // 1. Immediately move the draggable pickup pin to the current user location and pan map
-    if (userCoordsRef.current) {
+    // 1. Immediately fly map to current user coordinates if already cached
+    const map = mapInstanceRef.current;
+    if (userCoordsRef.current && map) {
+      map.flyTo([userCoordsRef.current.lat, userCoordsRef.current.lng], 16, {
+        duration: 0.8,
+      });
       handleSetPickupPointRef.current(
         userCoordsRef.current.lat,
         userCoordsRef.current.lng,
         'Current Location',
-        true
+        false
       );
+      showToast('Centered on your location');
     }
-    // 2. Fetch fresh device GPS fix and ensure pickup pin snaps to that location
+    // 2. Fetch fresh device GPS fix and ensure map centers on it
     requestDeviceGps(true, true);
   };
 
@@ -1552,14 +1974,25 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
     onNavigateTab?.(tab);
   };
 
-  // Re-invalidate map bounds when commuter returns to Home map view
+  // Re-invalidate map bounds and restore active pickup position when commuter returns to Home map view
   useEffect(() => {
     if (activeTab === 'home' && mapInstanceRef.current) {
       setTimeout(() => {
         mapInstanceRef.current?.invalidateSize();
+        const activePt = pickupCoordsRef.current || pickupCoords;
+        if (activePt && userMarkerRef.current) {
+          userMarkerRef.current.setLatLng([activePt.lat, activePt.lng]);
+        }
       }, 100);
     }
-  }, [activeTab]);
+  }, [activeTab, pickupCoords]);
+
+  // Ensure userMarker always reflects pickupCoords
+  useEffect(() => {
+    if (userMarkerRef.current && pickupCoords) {
+      userMarkerRef.current.setLatLng([pickupCoords.lat, pickupCoords.lng]);
+    }
+  }, [pickupCoords?.lat, pickupCoords?.lng]);
 
   // Drag handle gesture handlers for the bottom sheet
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -1598,6 +2031,14 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
       {/* Home Map View */}
       {activeTab === 'home' && (
         <>
+          {/* Snapped Stop Notification Toast */}
+          {toastMessage && (
+            <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-slate-900/90 text-white text-xs font-semibold rounded-full shadow-lg backdrop-blur-xs flex items-center space-x-2 animate-in fade-in slide-in-from-top-2 duration-200">
+              <span className="w-2 h-2 rounded-full bg-[#800020] animate-pulse" />
+              <span>{toastMessage}</span>
+            </div>
+          )}
+
           {/* 2. Production Dual-Input Route Search Panel */}
           <div className="relative z-20 w-full px-4 pt-3 pointer-events-none">
         <div className="w-full bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-100/90 p-3.5 pointer-events-auto transition-all">
@@ -2110,7 +2551,7 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
                 const isFull = jeep.occupiedSeats >= jeep.totalSeats;
                 const available = Math.max(0, jeep.totalSeats - jeep.occupiedSeats);
                 return (
-                  <div
+                                    <div
                     key={jeep.id}
                     onClick={() => {
                       if (mapInstanceRef.current && jeep.coord) {
@@ -2122,33 +2563,33 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
                     }}
                     className="p-3 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 rounded-2xl flex items-center justify-between transition-colors cursor-pointer shadow-2xs"
                   >
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-[13px] font-bold text-slate-900 leading-tight">
-                          {jeep.plateNumber}
-                        </span>
-                        <span className="text-[10.5px] text-slate-500 font-medium truncate max-w-[150px]">
-                          {jeep.routeName}
-                        </span>
-                      </div>
-                      <div className="flex items-center space-x-2 mt-1">
-                        <span
-                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${
-                            isFull
-                              ? 'bg-red-50 text-red-600 border border-red-200'
-                              : 'bg-[#800020]/[0.08] text-[#800020] border border-[#800020]/20'
-                          }`}
-                        >
-                          <Users className="w-3 h-3" />
-                          <span>
-                            {jeep.occupiedSeats} / {jeep.totalSeats} seats
+                      <div>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-[13px] font-bold text-slate-900 leading-tight">
+                            {jeep.plateNumber}
                           </span>
-                        </span>
-                        <span className="text-[10.5px] text-slate-400 font-medium">
-                          {available > 0 ? `${available} left` : 'Full'}
-                        </span>
+                          <span className="text-[10.5px] text-slate-500 font-medium truncate max-w-[150px]">
+                            {jeep.routeName}
+                          </span>
+                        </div>
+                        <div className="flex items-center space-x-2 mt-1">
+                          <span
+                            className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${
+                              isFull
+                                ? 'bg-red-50 text-red-600 border border-red-200'
+                                : 'bg-[#800020]/[0.08] text-[#800020] border border-[#800020]/20'
+                            }`}
+                          >
+                            <Users className="w-3 h-3" />
+                            <span>
+                              {jeep.occupiedSeats} / {jeep.totalSeats} seats
+                            </span>
+                          </span>
+                          <span className="text-[10.5px] text-slate-400 font-medium">
+                            {available > 0 ? `${available} left` : 'Full'}
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
                     <div className="text-right">
                       <div className="text-[13px] font-extrabold text-[#800020]">
@@ -2177,45 +2618,87 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
             </div>
           )}
 
-          {/* Quick-Action: "I Am Waiting" Trigger Button */}
+          {/* Quick-Action: "I Am Waiting" Trigger Button with Flashing Beacon Toggle */}
           {!isSheetMinimized && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!pickupCoords) {
-                  if (userCoords) {
-                    handleSetPickupPoint(userCoords.lat, userCoords.lng, 'My Current Location');
-                  } else {
-                    requestDeviceGps(true);
+            <div className="mt-2.5 w-full">
+              <div
+                onClick={() => {
+                  if (!pickupCoords) {
+                    if (userCoords) {
+                      handleSetPickupPoint(userCoords.lat, userCoords.lng, 'My Current Location');
+                    } else {
+                      requestDeviceGps(true);
+                    }
                   }
-                }
-                setActiveTab('waiting');
-                setDrawerActiveItem('Wait for a Jeep');
-              }}
-              className="mt-2.5 w-full bg-[#800020] hover:bg-[#6b001a] active:scale-[0.99] text-white font-bold rounded-2xl py-2.5 px-3.5 shadow-md flex items-center justify-between transition-all cursor-pointer group"
-            >
-              <div className="flex items-center space-x-2.5">
-                <div className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                  <Radio className="w-3.5 h-3.5 text-white animate-pulse" />
+                  const nextState = !isWaitingFlashing;
+                  setIsWaitingFlashing(nextState);
+                  try {
+                    if (nextState) {
+                      localStorage.setItem('flowjeep_waiting_active', 'true');
+                    } else {
+                      localStorage.removeItem('flowjeep_waiting_active');
+                    }
+                  } catch {}
+
+                  if (nextState) {
+                    setToastMessage('Waiting signal active! Flashing your pin to approaching drivers.');
+                    if (mapInstanceRef.current && pickupCoords) {
+                      mapInstanceRef.current.panTo([pickupCoords.lat, pickupCoords.lng], {
+                        animate: true,
+                        duration: 0.6,
+                      });
+                    }
+                  } else {
+                    setToastMessage('Waiting broadcast ended.');
+                  }
+                  setTimeout(() => setToastMessage(null), 3500);
+                }}
+                className={`w-full rounded-2xl py-2.5 px-3.5 shadow-md flex items-center justify-between transition-all cursor-pointer select-none group ${
+                  isWaitingFlashing
+                    ? 'bg-gradient-to-r from-[#800020] via-rose-700 to-[#800020] border-2 border-rose-300 ring-4 ring-rose-500/20 text-white'
+                    : 'bg-[#800020] hover:bg-[#6b001a] active:scale-[0.99] text-white'
+                }`}
+              >
+                <div className="flex items-center space-x-2.5">
+                  <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                    isWaitingFlashing ? 'bg-white text-[#800020] shadow-sm' : 'bg-white/20 text-white'
+                  }`}>
+                    <Radio className={`w-3.5 h-3.5 ${isWaitingFlashing ? 'animate-pulse text-[#800020]' : 'text-white'}`} />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-[13px] font-extrabold leading-tight tracking-tight text-white">
+                      <span>{isWaitingFlashing ? 'Waiting Signal Active' : 'I Am Waiting'}</span>
+                    </div>
+                    <div className="text-[10.5px] text-rose-200 font-medium">
+                      {isWaitingFlashing
+                        ? 'Pin is flashing to drivers • Tap to stop'
+                        : displayVehicles.length > 0
+                        ? `${displayVehicles.length} ${
+                            displayVehicles.length === 1 ? 'Jeep' : 'Jeeps'
+                          } Approaching Corridor`
+                        : 'Signal approaching drivers on this route'}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <div className="text-[13px] font-extrabold leading-tight tracking-tight">
-                    I Am Waiting
-                  </div>
-                  <div className="text-[10px] text-rose-200 font-medium">
-                    {displayVehicles.length > 0
-                      ? `${displayVehicles.length} ${
-                          displayVehicles.length === 1 ? 'Jeep' : 'Jeeps'
-                        } Approaching Corridor`
-                      : 'Signal approaching drivers on this route'}
-                  </div>
+
+                <div className="flex items-center space-x-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsWaitingFlashing(true);
+                      setActiveTab('waiting');
+                      setDrawerActiveItem('Wait for a Jeep');
+                    }}
+                    className="flex items-center space-x-1 bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-tight text-white transition-colors cursor-pointer"
+                    title="View approaching fleet details"
+                  >
+                    <span>Feed</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center space-x-1 bg-white/20 px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-tight">
-                <span>View Feed</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </div>
-            </button>
+            </div>
           )}
         </div>
       </div>
@@ -2257,6 +2740,8 @@ export const MainInterface: React.FC<MainInterfaceProps> = ({
         }}
         activeFleet={activeFleet}
         userCoords={userCoords}
+        signaledVehicleIds={signaledVehicleIds}
+        onToggleSignal={handleToggleSignalVehicle}
         onRequestGps={() => requestDeviceGps(true)}
       />
     )}

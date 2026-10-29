@@ -9,11 +9,6 @@ import { AuthScreen } from './components/AuthScreen';
 import { MainInterface } from './components/MainInterface';
 import { OperatorInterface } from './components/OperatorInterface';
 import { DriverInterface } from './components/driver/DriverInterface';
-import { WaitingScreen } from './components/waiting/WaitingScreen';
-import { ForecastScreen } from './components/forecast/ForecastScreen';
-import { DriverDashboard } from './components/driver/DriverDashboard';
-import { DriverMapScreen } from './components/driver/DriverMapScreen';
-import { DriverProfileScreen } from './components/driver/DriverProfileScreen';
 import { OperatorSplashScreen } from './components/operator/OperatorSplashScreen';
 import { OperatorLogin } from './components/operator/OperatorLogin';
 import { OperatorDemandMapView } from './components/operator/OperatorDemandMapView';
@@ -118,26 +113,64 @@ export default function App() {
     setCurrentScreen('auth');
   };
 
-  // URL query parameter router for automated screenshots / showcase captures
+  // URL query parameter router for standalone iframe panels & automated captures
   const queryParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  const screenParam = queryParams?.get('screen');
+  const initialScreenParam = queryParams?.get('screen');
+  const isSingleParam = queryParams?.get('single') === '1';
 
-  if (screenParam) {
-    const mockCommuter: AuthUser = {
-      uid: 'c1',
+  const [iframeScreen, setIframeScreen] = useState<string | null>(initialScreenParam);
+  const [iframeCustomUser, setIframeCustomUser] = useState<AuthUser | null>(null);
+
+  // Triple-screen Demo State (Passenger, Driver, Operator side-by-side)
+  const [isTripleView] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    if (initialScreenParam || isSingleParam) return false;
+    return true;
+  });
+
+  const PHONE_W = 410;
+  const PHONE_H = 700;
+  const [phoneScale, setPhoneScale] = useState<number>(0.95);
+
+  useEffect(() => {
+    if (!isTripleView || typeof window === 'undefined') return;
+    const updateScale = () => {
+      const availH = window.innerHeight - 110;
+      const availW = window.innerWidth - 120;
+      const scaleH = availH / PHONE_H;
+      const scaleW = availW / (PHONE_W * 3);
+      const computed = Math.max(0.5, Math.min(scaleH, scaleW, 1));
+      setPhoneScale(computed);
+    };
+    updateScale();
+    window.addEventListener('resize', updateScale);
+    return () => window.removeEventListener('resize', updateScale);
+  }, [isTripleView]);
+
+  // 1. Inside an individual Phone Frame (?screen=...)
+  if (iframeScreen) {
+    const savedCommuter = currentUser && (!currentUser.role || currentUser.role === 'commuter') ? currentUser : null;
+    const defaultCommuter: AuthUser = savedCommuter || {
+      uid: 'commuter_live',
       email: 'commuter@flowjeep.ph',
-      name: 'Maria Santos',
-      displayName: 'Maria Santos',
+      name: 'Commuter',
+      displayName: 'Commuter',
       role: 'commuter',
     };
-    const mockDriver: AuthUser = {
+    const defaultDriver: AuthUser = {
       uid: 'd1',
       email: 'driver@flowjeep.ph',
-      name: 'Kuya Carding (Driver)',
+      name: 'Kuya Carding Dimaculangan',
       displayName: 'Kuya Carding',
       role: 'driver',
+      driverId: 'DRV-2026-014',
+      cooperative: 'MAVANODA Transport Service Cooperative',
+      assignedJeepneyId: 'JEEP-NCR-0482',
+      assignedPlate: 'NDL-8421',
+      licenseNumber: 'N02-18-049281',
+      phone: '+63 917 842 1904',
     };
-    const mockOperator: any = {
+    const defaultOperator: any = {
       uid: 'op1',
       email: 'operator@flowjeep.ph',
       name: 'MAVANODA Operations Officer',
@@ -145,68 +178,190 @@ export default function App() {
       role: 'operator',
     };
 
+    const handleIframeLogout = () => {
+      setIframeCustomUser(null);
+      setIframeScreen('auth');
+    };
+
+    const handleIframeAuthSuccess = (loggedInUser: AuthUser) => {
+      setIframeCustomUser(loggedInUser);
+      if (loggedInUser.role === 'driver') {
+        setIframeScreen('driver_map');
+      } else if (loggedInUser.role === 'operator' || loggedInUser.role === 'admin') {
+        setIframeScreen('operator_dashboard');
+      } else {
+        setIframeScreen('commuter_map');
+      }
+    };
+
     return (
       <div className="w-full h-screen min-h-screen bg-white flex flex-col overflow-hidden relative">
-        {screenParam === 'onboarding' && <OnboardingFlow onComplete={() => {}} />}
-        {screenParam === 'auth' && <AuthScreen onSuccess={() => {}} />}
-        {screenParam === 'commuter_map' && (
-          <MainInterface user={mockCommuter as any} onLogout={() => {}} initialTab="home" />
+        {iframeScreen === 'onboarding' && <OnboardingFlow onComplete={() => setIframeScreen('auth')} />}
+        {iframeScreen === 'auth' && <AuthScreen onSuccess={handleIframeAuthSuccess} />}
+        {iframeScreen === 'commuter_map' && (
+          <MainInterface user={(iframeCustomUser || defaultCommuter) as any} onLogout={handleIframeLogout} initialTab="home" />
         )}
-        {screenParam === 'commuter_wait' && (
-          <MainInterface user={mockCommuter as any} onLogout={() => {}} initialTab="waiting" />
+        {iframeScreen === 'commuter_wait' && (
+          <MainInterface user={(iframeCustomUser || defaultCommuter) as any} onLogout={handleIframeLogout} initialTab="waiting" />
         )}
-        {screenParam === 'commuter_forecast' && (
-          <MainInterface user={mockCommuter as any} onLogout={() => {}} initialTab="forecast" />
+        {iframeScreen === 'commuter_forecast' && (
+          <MainInterface user={(iframeCustomUser || defaultCommuter) as any} onLogout={handleIframeLogout} initialTab="forecast" />
         )}
-        {screenParam === 'commuter_drawer' && (
-          <MainInterface user={mockCommuter as any} onLogout={() => {}} initialTab="home" initialMenuOpen={true} />
+        {iframeScreen === 'commuter_drawer' && (
+          <MainInterface user={(iframeCustomUser || defaultCommuter) as any} onLogout={handleIframeLogout} initialTab="home" initialMenuOpen={true} />
         )}
-        {screenParam === 'driver_dashboard' && (
-          <DriverDashboard user={mockDriver} onLogout={() => {}} />
+        {iframeScreen === 'driver_dashboard' && (
+          <DriverInterface user={iframeCustomUser || defaultDriver} onLogout={handleIframeLogout} initialTab="dashboard" />
         )}
-        {screenParam === 'driver_map' && (
-          <DriverMapScreen user={mockDriver} />
+        {iframeScreen === 'driver_map' && (
+          <DriverInterface user={iframeCustomUser || defaultDriver} onLogout={handleIframeLogout} initialTab="map" />
         )}
-        {screenParam === 'driver_profile' && (
-          <DriverProfileScreen user={mockDriver} onLogout={() => {}} />
+        {iframeScreen === 'driver_forecast' && (
+          <DriverInterface user={iframeCustomUser || defaultDriver} onLogout={handleIframeLogout} initialTab="forecast" />
         )}
-        {screenParam === 'operator_splash' && (
-          <OperatorSplashScreen onDismiss={() => {}} />
+        {iframeScreen === 'driver_profile' && (
+          <DriverInterface user={iframeCustomUser || defaultDriver} onLogout={handleIframeLogout} initialTab="profile" />
         )}
-        {screenParam === 'operator_login' && (
-          <OperatorLogin onLoginSuccess={() => {}} onSwitchToCommuter={() => {}} />
+        {iframeScreen === 'operator_splash' && (
+          <OperatorSplashScreen onDismiss={() => setIframeScreen('operator_dashboard')} />
         )}
-        {screenParam === 'operator_dashboard' && (
-          <OperatorInterface user={mockOperator} onLogout={() => {}} initialTab="dashboard" initialSubView="none" />
+        {iframeScreen === 'operator_login' && (
+          <OperatorLogin onLoginSuccess={() => setIframeScreen('operator_dashboard')} onSwitchToCommuter={() => setIframeScreen('commuter_map')} />
         )}
-        {screenParam === 'operator_tracking' && (
-          <OperatorInterface user={mockOperator} onLogout={() => {}} initialTab="dashboard" initialSubView="tracking" />
+        {iframeScreen === 'operator_dashboard' && (
+          <OperatorInterface user={iframeCustomUser || defaultOperator} onLogout={handleIframeLogout} initialTab="dashboard" initialSubView="none" />
         )}
-        {screenParam === 'operator_load' && (
-          <OperatorInterface user={mockOperator} onLogout={() => {}} initialTab="dashboard" initialSubView="passenger_load" />
+        {iframeScreen === 'operator_map' && (
+          <OperatorInterface user={iframeCustomUser || defaultOperator} onLogout={handleIframeLogout} initialTab="map" initialSubView="none" />
         )}
-        {screenParam === 'operator_demand' && (
-          <OperatorDemandMapView onBack={() => {}} />
+        {iframeScreen === 'operator_forecast' && (
+          <OperatorInterface user={iframeCustomUser || defaultOperator} onLogout={handleIframeLogout} initialTab="forecast" initialSubView="none" />
         )}
-        {screenParam === 'operator_accounts' && (
-          <OperatorInterface user={mockOperator} onLogout={() => {}} initialTab="accounts" />
+        {iframeScreen === 'operator_tracking' && (
+          <OperatorInterface user={iframeCustomUser || defaultOperator} onLogout={handleIframeLogout} initialTab="dashboard" initialSubView="tracking" />
         )}
-        {screenParam === 'operator_settings' && (
-          <OperatorInterface user={mockOperator} onLogout={() => {}} initialTab="profile" />
+        {iframeScreen === 'operator_load' && (
+          <OperatorInterface user={iframeCustomUser || defaultOperator} onLogout={handleIframeLogout} initialTab="dashboard" initialSubView="passenger_load" />
         )}
-        {screenParam === 'admin_portal' && (
-          <AdminPortal user={{ uid: 'admin1', email: 'admin@flowjeep.ph', name: 'Super Admin', role: 'admin' }} onLogout={() => {}} />
+        {iframeScreen === 'operator_demand' && (
+          <OperatorDemandMapView onBack={() => setIframeScreen('operator_dashboard')} />
+        )}
+        {iframeScreen === 'operator_accounts' && (
+          <OperatorInterface user={iframeCustomUser || defaultOperator} onLogout={handleIframeLogout} initialTab="accounts" />
+        )}
+        {iframeScreen === 'operator_settings' && (
+          <OperatorInterface user={iframeCustomUser || defaultOperator} onLogout={handleIframeLogout} initialTab="profile" />
+        )}
+        {iframeScreen === 'admin_portal' && (
+          <AdminPortal user={{ uid: 'admin1', email: 'admin@flowjeep.ph', name: 'Super Admin', role: 'admin' }} onLogout={handleIframeLogout} />
         )}
       </div>
     );
   }
 
+  // 2. Unified Symmetrical 3-in-1 Screen (PASSENGER • DRIVER • OPERATOR on pure white background)
+  if (isTripleView) {
+    const scaledW = Math.round(PHONE_W * phoneScale);
+    const scaledH = Math.round(PHONE_H * phoneScale);
+
+    return (
+      <div className="h-screen w-screen bg-white text-slate-900 grid grid-cols-3 place-items-center px-6 py-3 overflow-hidden select-none font-sans">
+        {/* Column 1: PASSENGER */}
+        <div className="w-full h-full flex flex-col items-center justify-center">
+          <div className="mb-2.5 text-center">
+            <span className="text-sm font-extrabold tracking-widest text-slate-900 uppercase">
+              PASSENGER
+            </span>
+          </div>
+          <div
+            style={{ width: `${scaledW}px`, height: `${scaledH}px` }}
+            className="relative rounded-[40px] bg-white shadow-[0_10px_35px_rgba(0,0,0,0.12)] border border-neutral-300 overflow-hidden shrink-0"
+          >
+            <div
+              style={{
+                width: `${PHONE_W}px`,
+                height: `${PHONE_H}px`,
+                transform: `scale(${phoneScale})`,
+                transformOrigin: 'top left',
+              }}
+              className="bg-white absolute top-0 left-0 overflow-hidden"
+            >
+              <iframe
+                title="PASSENGER"
+                src="/?screen=commuter_map"
+                allow="geolocation"
+                style={{ width: `${PHONE_W}px`, height: `${PHONE_H}px` }} className="border-0 overflow-hidden" scrolling="no"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Column 2: DRIVER */}
+        <div className="w-full h-full flex flex-col items-center justify-center">
+          <div className="mb-2.5 text-center">
+            <span className="text-sm font-extrabold tracking-widest text-slate-900 uppercase">
+              DRIVER
+            </span>
+          </div>
+          <div
+            style={{ width: `${scaledW}px`, height: `${scaledH}px` }}
+            className="relative rounded-[40px] bg-white shadow-[0_10px_35px_rgba(0,0,0,0.12)] border border-neutral-300 overflow-hidden shrink-0"
+          >
+            <div
+              style={{
+                width: `${PHONE_W}px`,
+                height: `${PHONE_H}px`,
+                transform: `scale(${phoneScale})`,
+                transformOrigin: 'top left',
+              }}
+              className="bg-white absolute top-0 left-0 overflow-hidden"
+            >
+              <iframe
+                title="DRIVER"
+                src="/?screen=driver_map"
+                allow="geolocation"
+                style={{ width: `${PHONE_W}px`, height: `${PHONE_H}px` }} className="border-0 overflow-hidden" scrolling="no"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Column 3: OPERATOR */}
+        <div className="w-full h-full flex flex-col items-center justify-center">
+          <div className="mb-2.5 text-center">
+            <span className="text-sm font-extrabold tracking-widest text-slate-900 uppercase">
+              OPERATOR
+            </span>
+          </div>
+          <div
+            style={{ width: `${scaledW}px`, height: `${scaledH}px` }}
+            className="relative rounded-[40px] bg-white shadow-[0_10px_35px_rgba(0,0,0,0.12)] border border-neutral-300 overflow-hidden shrink-0"
+          >
+            <div
+              style={{
+                width: `${PHONE_W}px`,
+                height: `${PHONE_H}px`,
+                transform: `scale(${phoneScale})`,
+                transformOrigin: 'top left',
+              }}
+              className="bg-white absolute top-0 left-0 overflow-hidden"
+            >
+              <iframe
+                title="OPERATOR"
+                src="/?screen=operator_map"
+                allow="geolocation"
+                style={{ width: `${PHONE_W}px`, height: `${PHONE_H}px` }} className="border-0 overflow-hidden" scrolling="no"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. Standard Single-Phone View (?single=1)
   return (
-    <main className="min-h-screen w-full flex items-center justify-center bg-white sm:bg-neutral-100 p-0 sm:p-4">
-      {/* 
-        Mobile screens: Full screen edge-to-edge (100dvh).
-        Tablet & Desktop screens: Centered mobile phone portrait container with light gray border.
-      */}
+    <main className="min-h-screen w-full flex flex-col items-center justify-center bg-white sm:bg-neutral-100 p-0 sm:p-4 relative">
       <div
         className="w-full h-[100dvh] sm:h-[844px] sm:max-h-[92vh] sm:max-w-[390px] rounded-none sm:rounded-[44px] bg-white border border-neutral-300 sm:shadow-lg overflow-hidden no-scrollbar flex flex-col relative"
         role="region"

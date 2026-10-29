@@ -1,67 +1,96 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Plus, Minus, Crosshair, MapPin } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Plus, Minus, Crosshair, MapPin, Users, RefreshCw } from 'lucide-react';
 import { DemandHotspot } from './types';
+import { subscribeWaitingCommuters } from '../../services/databaseService';
 
 interface OperatorDemandMapScreenProps {
   onBack: () => void;
 }
 
-const DEMAND_HOTSPOTS: DemandHotspot[] = [
+const DEFAULT_CORRIDOR_HOTSPOTS: DemandHotspot[] = [
   {
-    id: 'hotspot-1',
-    stopName: 'Taft Ave. / Gil Puyat (Buendia)',
-    waitingCount: 12,
+    id: 'hotspot-novaliches',
+    stopName: 'Novaliches Bayan Plaza / Market',
+    waitingCount: 14,
     demandLevel: 'high',
-    lat: 14.5547,
-    lng: 120.9972,
+    lat: 14.7220,
+    lng: 121.0392,
     lastUpdated: '1 min ago',
   },
   {
-    id: 'hotspot-2',
-    stopName: 'EDSA / Taft Station',
-    waitingCount: 8,
+    id: 'hotspot-novadeci',
+    stopName: 'NOVADECI Convention Center / Capri',
+    waitingCount: 9,
     demandLevel: 'medium',
-    lat: 14.5378,
-    lng: 121.0014,
+    lat: 14.7217,
+    lng: 121.0312,
     lastUpdated: 'Just now',
   },
   {
-    id: 'hotspot-3',
-    stopName: 'Monumento Circle',
-    waitingCount: 15,
+    id: 'hotspot-caybiga',
+    stopName: 'Jollibee Caybiga / Gen. Luis',
+    waitingCount: 12,
     demandLevel: 'high',
-    lat: 14.6544,
-    lng: 120.9839,
+    lat: 14.7195,
+    lng: 121.0100,
     lastUpdated: '2 mins ago',
   },
   {
-    id: 'hotspot-4',
-    stopName: 'Pedro Gil PGH',
-    waitingCount: 5,
+    id: 'hotspot-paso-de-blas',
+    stopName: 'Paso de Blas / NLEX Interchange',
+    waitingCount: 8,
     demandLevel: 'medium',
-    lat: 14.5779,
-    lng: 120.9897,
-    lastUpdated: '4 mins ago',
+    lat: 14.7085,
+    lng: 120.9930,
+    lastUpdated: '3 mins ago',
   },
   {
-    id: 'hotspot-5',
-    stopName: 'Baclaran Terminal',
-    waitingCount: 3,
+    id: 'hotspot-malinta',
+    stopName: 'Mavanoda Terminal (Malinta, Valenzuela)',
+    waitingCount: 6,
     demandLevel: 'low',
-    lat: 14.5342,
-    lng: 120.9984,
-    lastUpdated: '5 mins ago',
+    lat: 14.6933,
+    lng: 120.9670,
+    lastUpdated: '4 mins ago',
   },
 ];
 
 export const OperatorDemandMapScreen: React.FC<OperatorDemandMapScreenProps> = ({ onBack }) => {
   const [zoomLevel, setZoomLevel] = useState<'out' | 'in'>('in');
-  const [activeHotspot, setActiveHotspot] = useState<DemandHotspot>(DEMAND_HOTSPOTS[0]);
+  const [hotspots, setHotspots] = useState<DemandHotspot[]>(DEFAULT_CORRIDOR_HOTSPOTS);
+  const [activeHotspot, setActiveHotspot] = useState<DemandHotspot>(DEFAULT_CORRIDOR_HOTSPOTS[0]);
+
+  // Subscribe to live Firebase /waiting_commuters to adjust counts dynamically
+  useEffect(() => {
+    const unsub = subscribeWaitingCommuters((records) => {
+      if (records && records.length > 0) {
+        // Synthesize dynamic counts based on live commuter broadcasts
+        const updated = DEFAULT_CORRIDOR_HOTSPOTS.map((h) => {
+          const nearCount = records.filter((r) => {
+            const dLat = Math.abs(r.lat - h.lat);
+            const dLng = Math.abs(r.lng - h.lng);
+            return dLat < 0.015 && dLng < 0.015;
+          }).length;
+          const total = h.waitingCount + nearCount;
+          return {
+            ...h,
+            waitingCount: total,
+            demandLevel: total >= 12 ? ('high' as const) : total >= 8 ? ('medium' as const) : ('low' as const),
+          };
+        });
+        setHotspots(updated);
+        setActiveHotspot(updated[0]);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  const totalWaiting = hotspots.reduce((acc, h) => acc + h.waitingCount, 0);
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#F8FAFC] text-slate-800 select-none overflow-hidden pb-16 relative">
-      {/* 1. Header with Back Arrow */}
-      <div className="w-full px-4 pt-3.5 pb-2.5 bg-white border-b border-slate-100 flex items-center justify-between shrink-0 z-20 shadow-2xs">
+    <div className="w-full h-full flex flex-col justify-between bg-slate-100 text-slate-800 select-none overflow-hidden relative">
+      {/* 1. Header with Back Arrow and Route Title */}
+      <div className="w-full px-4 pt-3.5 pb-2.5 bg-white border-b border-slate-100 flex items-center justify-between z-10 shrink-0">
         <div className="flex items-center space-x-3">
           <button
             type="button"
@@ -71,220 +100,181 @@ export const OperatorDemandMapScreen: React.FC<OperatorDemandMapScreenProps> = (
             <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
           <div>
-            <h1 className="text-base font-bold text-slate-900 leading-tight">Demand Map</h1>
+            <h1 className="text-base font-bold text-slate-900 leading-tight">Demand Heatmap</h1>
             <p className="text-[11px] font-medium text-slate-500 leading-tight">
-              Real-time commuter wait clusters
+              Route NV: Novaliches – Valenzuela
             </p>
           </div>
         </div>
 
-        <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-red-50 text-[#E31B23]">
-          Live Signals
-        </span>
-      </div>
-
-      {/* 2. Top View Toggle: Zoomed Out vs Zoomed In (matching mockup) */}
-      <div className="w-full px-5 py-2.5 bg-white shrink-0 z-20 flex justify-center">
-        <div className="w-full max-w-xs flex rounded-full bg-slate-100 p-1 border border-slate-200">
+        {/* View Zoom Toggle Pill: Zoomed Out vs Zoomed In */}
+        <div className="flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200/60">
           <button
             type="button"
             onClick={() => setZoomLevel('out')}
-            className={`flex-1 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 cursor-pointer ${
               zoomLevel === 'out'
-                ? 'bg-[#E31B23] text-white shadow-xs'
+                ? 'bg-[#800020] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Zoomed Out
+            Overview
           </button>
           <button
             type="button"
             onClick={() => setZoomLevel('in')}
-            className={`flex-1 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 cursor-pointer ${
               zoomLevel === 'in'
-                ? 'bg-[#E31B23] text-white shadow-xs'
+                ? 'bg-[#800020] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Zoomed In
+            Corridor
           </button>
         </div>
       </div>
 
-      {/* 3. Map Surface with Clustered Heat Circles matching 06_operator_demand_map.png */}
-      <div className="relative flex-1 w-full overflow-hidden bg-slate-100">
+      {/* 2. Interactive SVG Map Canvas */}
+      <div className="flex-1 w-full relative overflow-hidden bg-slate-100 flex items-center justify-center">
         <svg
           className="w-full h-full"
-          viewBox={zoomLevel === 'in' ? '0 0 390 480' : '0 0 550 680'}
+          viewBox="0 0 400 480"
           preserveAspectRatio="xMidYMid slice"
           xmlns="http://www.w3.org/2000/svg"
         >
           <defs>
             {/* Street Grid pattern */}
             <pattern id="demandStreetGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#E2E8F0" strokeWidth="0.8" />
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#E2E8F0" strokeWidth="1" />
             </pattern>
-            {/* Diagonal avenue pattern */}
-            <pattern
-              id="demandDiagonalGrid"
-              width="90"
-              height="90"
-              patternUnits="userSpaceOnUse"
-            >
-              <path d="M 0 0 L 90 90" fill="none" stroke="#EDF2F7" strokeWidth="2.2" />
-              <path d="M 90 0 L 0 90" fill="none" stroke="#EDF2F7" strokeWidth="1.2" />
-            </pattern>
-
-            {/* Radial Gradient for High Demand Heat Rings */}
-            <radialGradient id="heatHigh" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#DC2626" stopOpacity="0.85" />
-              <stop offset="35%" stopColor="#EF4444" stopOpacity="0.5" />
-              <stop offset="70%" stopColor="#F87171" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#FCA5A5" stopOpacity="0" />
+            {/* Soft Radial Heat Glow Gradient for High Demand */}
+            <radialGradient id="heatGlowHigh" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#800020" stopOpacity="0.55" />
+              <stop offset="60%" stopColor="#E31B23" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#E31B23" stopOpacity="0" />
             </radialGradient>
-
-            {/* Radial Gradient for Medium Demand */}
-            <radialGradient id="heatMed" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#F87171" stopOpacity="0.75" />
-              <stop offset="45%" stopColor="#FCA5A5" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#FEE2E2" stopOpacity="0" />
+            {/* Soft Radial Heat Glow Gradient for Medium Demand */}
+            <radialGradient id="heatGlowMedium" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Background Map Surface */}
+          {/* Map background fill */}
           <rect width="100%" height="100%" fill="#F8FAFC" />
           <rect width="100%" height="100%" fill="url(#demandStreetGrid)" />
-          <rect width="100%" height="100%" fill="url(#demandDiagonalGrid)" opacity="0.6" />
 
-          {/* Transit Corridors */}
+          {/* Corridor Road Polyline */}
           <path
-            d="M 50 420 L 150 330 L 195 240 L 260 160 L 320 90"
+            d="M 60 410 L 120 340 L 180 270 L 240 200 L 300 130 L 350 70"
             fill="none"
             stroke="#CBD5E1"
-            strokeWidth="3.5"
+            strokeWidth="6"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
 
-          {/* CLUSTER 1: Top Right Cluster (near Monumento / Balintawak) */}
-          <circle cx="280" cy="180" r="42" fill="url(#heatHigh)" />
-          <circle cx="280" cy="180" r="14" fill="#DC2626" fillOpacity="0.8" />
-          <circle cx="280" cy="180" r="4" fill="white" />
+          {/* Hotspot 1: Malinta */}
+          <circle cx="60" cy="410" r="28" fill="url(#heatGlowMedium)" />
+          <circle cx="60" cy="410" r="8" fill="#F59E0B" stroke="white" strokeWidth="2" />
 
-          {/* CLUSTER 2: Top Center Cluster */}
-          <circle cx="225" cy="170" r="30" fill="url(#heatMed)" />
-          <circle cx="225" cy="170" r="8" fill="#EF4444" fillOpacity="0.8" />
+          {/* Hotspot 2: Paso de Blas */}
+          <circle cx="180" cy="270" r="34" fill="url(#heatGlowMedium)" />
+          <circle cx="180" cy="270" r="10" fill="#F59E0B" stroke="white" strokeWidth="2" />
 
-          {/* CLUSTER 3: Top Left Cluster */}
-          <circle cx="95" cy="165" r="40" fill="url(#heatHigh)" />
-          <circle cx="95" cy="165" r="14" fill="#DC2626" fillOpacity="0.8" />
-          <circle cx="95" cy="165" r="3.5" fill="white" />
+          {/* Hotspot 3: Caybiga (High) */}
+          <circle cx="240" cy="200" r="42" fill="url(#heatGlowHigh)" />
+          <circle cx="240" cy="200" r="12" fill="#800020" stroke="white" strokeWidth="2.5" />
 
-          {/* CLUSTER 4: Mid-Left Cluster */}
-          <circle cx="135" cy="190" r="36" fill="url(#heatHigh)" />
-          <circle cx="135" cy="190" r="12" fill="#DC2626" fillOpacity="0.8" />
+          {/* Hotspot 4: Novaliches Bayan (High) */}
+          <circle cx="350" cy="70" r="50" fill="url(#heatGlowHigh)" />
+          <circle cx="350" cy="70" r="14" fill="#800020" stroke="white" strokeWidth="3" />
 
-          {/* CLUSTER 5: Mid-Lower Cluster (Taft Ave. / Gil Puyat) -> MAIN HIGH DEMAND CALLOUT */}
-          <circle cx="195" cy="275" r="50" fill="url(#heatHigh)" />
-          <circle cx="195" cy="275" r="18" fill="#DC2626" fillOpacity="0.9" />
-          <circle cx="195" cy="275" r="5" fill="white" />
-
-          {/* CLUSTER 6: Lower South Cluster (Baclaran) */}
-          <circle cx="215" cy="375" r="44" fill="url(#heatHigh)" />
-          <circle cx="215" cy="375" r="14" fill="#DC2626" fillOpacity="0.85" />
-          <circle cx="215" cy="375" r="4" fill="white" />
-
-          {/* CLUSTER 7: Lower Left Small Cluster */}
-          <circle cx="145" cy="340" r="30" fill="url(#heatMed)" />
-          <circle cx="145" cy="340" r="8" fill="#F87171" fillOpacity="0.8" />
-
-          {/* Station Stop Icon Pin (Nearby Transit Station) */}
-          <g transform="translate(188, 140)">
-            <circle cx="16" cy="16" r="16" fill="white" stroke="#CBD5E1" strokeWidth="1" />
-            <path
-              d="M16 8C13 8 10.5 10.5 10.5 13.5C10.5 17.5 16 23 16 23C16 23 21.5 17.5 21.5 13.5C21.5 10.5 19 8 16 8Z"
-              fill="#1E293B"
-            />
-            <circle cx="16" cy="13.5" r="2" fill="white" />
-          </g>
-
-          {/* CALLOUT BADGE MATCHING MOCKUP: "High Demand (12 people)" */}
-          <g
-            transform="translate(145, 205)"
-            className="cursor-pointer"
-            onClick={() => setActiveHotspot(DEMAND_HOTSPOTS[0])}
-          >
-            {/* White rounded speech-bubble tooltip */}
+          {/* Callout Badge for Selected Hotspot */}
+          <g transform="translate(240, 140)">
             <rect
-              x="0"
-              y="0"
-              width="155"
-              height="40"
-              rx="12"
+              x="-65"
+              y="-28"
+              width="130"
+              height="28"
+              rx="14"
               fill="white"
               stroke="#E2E8F0"
               strokeWidth="1"
-              filter="drop-shadow(0px 4px 10px rgba(0, 0, 0, 0.1))"
+              filter="drop-shadow(0 2px 4px rgba(0,0,0,0.08))"
             />
-            {/* Triangle pointer pointing down to cluster */}
-            <polygon points="50,40 58,48 66,40" fill="white" />
-            {/* Red map pin inside callout */}
-            <circle cx="22" cy="20" r="10" fill="#E31B23" />
-            <circle cx="22" cy="20" r="4" fill="white" />
-            {/* Text inside callout */}
-            <text x="38" y="17" fill="#0F172A" fontSize="11" fontWeight="700" fontFamily="sans-serif">
-              High Demand
+            <text x="0" y="-10" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#800020">
+              High Demand ({activeHotspot.waitingCount} people)
             </text>
-            <text x="38" y="30" fill="#64748B" fontSize="10" fontWeight="500" fontFamily="sans-serif">
-              (12 people)
-            </text>
+            <polygon points="0,0 -5,-5 5,-5" fill="white" />
           </g>
         </svg>
 
-        {/* Map Control Buttons on Top Right matching 06_operator_demand_map.png */}
-        <div className="absolute top-4 right-4 flex flex-col space-y-2 z-30">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden flex flex-col divide-y divide-slate-100">
-            <button
-              type="button"
-              onClick={() => setZoomLevel('in')}
-              className="w-10 h-10 flex items-center justify-center text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="Zoom In"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoomLevel('out')}
-              className="w-10 h-10 flex items-center justify-center text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="Zoom Out"
-            >
-              <Minus className="w-4 h-4 stroke-[2.5]" />
-            </button>
-          </div>
-
+        {/* Floating Zoom / Recenter Buttons on Right */}
+        <div className="absolute right-4 top-4 flex flex-col space-y-2 z-10">
           <button
             type="button"
-            onClick={() => setActiveHotspot(DEMAND_HOTSPOTS[0])}
-            className="w-10 h-10 rounded-2xl bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-            title="Recenter"
+            onClick={() => setZoomLevel('in')}
+            className="w-9 h-9 rounded-xl bg-white shadow-md border border-slate-200/80 flex items-center justify-center text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
-            <Crosshair className="w-4 h-4 stroke-[2.2]" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoomLevel('out')}
+            className="w-9 h-9 rounded-xl bg-white shadow-md border border-slate-200/80 flex items-center justify-center text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <Minus className="w-4 h-4 stroke-[2.5]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveHotspot(hotspots[0])}
+            className="w-9 h-9 rounded-xl bg-white shadow-md border border-slate-200/80 flex items-center justify-center text-[#800020] hover:bg-slate-50 cursor-pointer"
+          >
+            <Crosshair className="w-4 h-4 stroke-[2.5]" />
           </button>
         </div>
-      </div>
 
-      {/* 4. Bottom Legend matching 06_operator_demand_map.png */}
-      <div className="w-full bg-white px-5 py-3 border-t border-slate-100 shrink-0 z-20 flex items-center justify-around text-xs font-semibold text-slate-700 shadow-2xs">
-        <div className="flex items-center space-x-1.5">
-          <span className="w-3 h-3 rounded-full bg-[#E31B23]" />
-          <span>High Demand</span>
-        </div>
-        <div className="flex items-center space-x-1.5">
-          <span className="w-3 h-3 rounded-full bg-[#F87171]" />
-          <span>Medium Demand</span>
-        </div>
-        <div className="flex items-center space-x-1.5">
-          <span className="w-3 h-3 rounded-full bg-[#E2E8F0]" />
-          <span>Low Demand</span>
+        {/* 3. Bottom Hotspot Summary Carousel Card */}
+        <div className="absolute bottom-3 inset-x-3 z-20">
+          <div className="bg-white rounded-2xl p-4 shadow-lg border border-slate-100 flex flex-col space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Active Congestion Cluster
+                </span>
+                <h3 className="text-sm font-extrabold text-slate-900 leading-tight">
+                  {activeHotspot.stopName}
+                </h3>
+              </div>
+              <div className="text-right">
+                <span className="text-base font-extrabold text-[#800020]">
+                  {activeHotspot.waitingCount} Commuters
+                </span>
+                <div className="text-[10px] font-semibold text-slate-500">
+                  Total Corridor: {totalWaiting}
+                </div>
+              </div>
+            </div>
+
+            {/* Quick-switch Hotspot Chips */}
+            <div className="flex space-x-2 overflow-x-auto no-scrollbar pt-1">
+              {hotspots.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => setActiveHotspot(h)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                    activeHotspot.id === h.id
+                      ? 'bg-[#800020] text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
+                  }`}
+                >
+                  {h.stopName.split('/')[0].trim()} ({h.waitingCount})
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

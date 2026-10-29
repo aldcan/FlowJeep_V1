@@ -11,7 +11,6 @@ import {
   Navigation,
   User,
   Users,
-  CheckCircle2,
   Radio,
   Clock,
   Sparkles,
@@ -25,6 +24,37 @@ import {
 } from '../../services/databaseService';
 import { WaitingCommuterRecord, LiveTelemetryRecord } from '../../types/database';
 import { PRIMARY_JEEPNEY_CORRIDORS } from '../../utils/jeepneyCorridors';
+import { ROUTE_NV_ROAD_PATH } from '../../utils/routeNvPath';
+import { fetchRoadApproachRoute } from '../../utils/roadRoutingService';
+
+
+// Authentic Philippine Traditional Modern Jeepney Vector Icon
+const traditionalJeepIconSvg = `
+  <svg viewBox="0 0 44 40" width="36" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="22" cy="37" rx="16" ry="2.5" fill="#000000" fill-opacity="0.28" />
+    <rect x="5" y="27" width="5.5" height="10" rx="2" fill="#1E293B" />
+    <rect x="33.5" y="27" width="5.5" height="10" rx="2" fill="#1E293B" />
+    <path d="M7 17C7 15 8.5 13.5 10.5 13.5H33.5C35.5 13.5 37 15 37 17V29C37 30 36 31 35 31H9C8 31 7 30 7 29V17Z" fill="#800020" />
+    <path d="M5 11C5 9.5 7 8.5 9 8.5H35C37 8.5 39 9.5 39 11V14.5H5V11Z" fill="#E2E8F0" stroke="#94A3B8" stroke-width="0.8" />
+    <path d="M8 8.5C8 7 10 6 12 6H32C34 6 36 7 36 8.5H8Z" fill="#800020" />
+    <circle cx="22" cy="4.5" r="1.5" fill="#F59E0B" />
+    <path d="M21.5 6V4.5H22.5V6H21.5Z" fill="#D97706" />
+    <path d="M4.5 13.5H39.5L37.5 16H6.5L4.5 13.5Z" fill="#CBD5E1" stroke="#64748B" stroke-width="0.6" />
+    <rect x="9.5" y="15.5" width="11" height="7.5" rx="1.2" fill="#38BDF8" fill-opacity="0.85" stroke="#334155" stroke-width="0.8" />
+    <rect x="23.5" y="15.5" width="11" height="7.5" rx="1.2" fill="#38BDF8" fill-opacity="0.85" stroke="#334155" stroke-width="0.8" />
+    <path d="M11 16.5L16 16.5L13 22H11V16.5Z" fill="white" fill-opacity="0.45" />
+    <path d="M25 16.5L30 16.5L27 22H25V16.5Z" fill="white" fill-opacity="0.45" />
+    <path d="M10.5 23H33.5V29C33.5 30 32.5 30.5 31.5 30.5H12.5C11.5 30.5 10.5 30 10.5 29V23Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="0.8" />
+    <line x1="16.5" y1="24.5" x2="16.5" y2="29" stroke="#64748B" stroke-width="1.2" stroke-linecap="round" />
+    <line x1="22" y1="24.5" x2="22" y2="29" stroke="#64748B" stroke-width="1.5" stroke-linecap="round" />
+    <line x1="27.5" y1="24.5" x2="27.5" y2="29" stroke="#64748B" stroke-width="1.2" stroke-linecap="round" />
+    <circle cx="8.5" cy="25" r="2.5" fill="#FEF08A" stroke="#CBD5E1" stroke-width="0.9" />
+    <circle cx="35.5" cy="25" r="2.5" fill="#FEF08A" stroke="#CBD5E1" stroke-width="0.9" />
+    <circle cx="6.5" cy="22.5" r="1.3" fill="#F59E0B" />
+    <circle cx="37.5" cy="22.5" r="1.3" fill="#F59E0B" />
+    <rect x="6" y="30" width="32" height="3" rx="1.5" fill="#E2E8F0" stroke="#64748B" stroke-width="0.9" />
+  </svg>
+`;
 
 interface DriverMapScreenProps {
   user: AuthUser | null;
@@ -49,9 +79,9 @@ function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: numbe
 
 function formatDistanceText(meters: number): string {
   if (meters < 1000) {
-    return `Γëê ${meters} m from your location`;
+    return `≈ ${meters} m from your location`;
   }
-  return `Γëê ${(meters / 1000).toFixed(1)} km from your location`;
+  return `≈ ${(meters / 1000).toFixed(1)} km from your location`;
 }
 
 function formatRelativeTime(timestamp: number): string {
@@ -70,6 +100,7 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
   const commuterMarkersRef = useRef<Map<string, L.Marker>>(new Map());
   const otherVehiclesMarkersRef = useRef<Map<string, L.Marker>>(new Map());
   const corridorLayerRef = useRef<L.Polyline | null>(null);
+  const isInitialCenteredRef = useRef<boolean>(false);
 
   // Real-time Database State
   const [bundle, setBundle] = useState<DriverAssignedVehicleBundle>({
@@ -85,22 +116,19 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
   // UI Interactive State
   const [isDrawerMinimized, setIsDrawerMinimized] = useState(false);
   const [showAllPassengers, setShowAllPassengers] = useState(false);
-  const [showRouteDropdown, setShowRouteDropdown] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const isDriverFocused = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('focused') === '1';
+  const isRouteDropdownOpen = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dropdown') === '1';
+  const [showRouteDropdown, setShowRouteDropdown] = useState(isRouteDropdownOpen);
   const [selectedCommuterId, setSelectedCommuterId] = useState<string | null>(null);
+  const [isAutoFollow, setIsAutoFollow] = useState<boolean>(true);
+  const autoFollowTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isRecenteringRef = useRef<boolean>(false);
+  const isZoomingRef = useRef<boolean>(false);
 
   const driverUid = user?.uid || '';
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 2800);
-  };
-
-  // 1. Subscribe to Driver's assigned Jeepney & Telemetry
+  // 1. Subscribe to Driver's assigned Jeepney & Telemetry (always active with fallback to primary fleet)
   useEffect(() => {
-    if (!driverUid && !user?.email) return;
     const unsub = subscribeAssignedJeepney(
       driverUid,
       (updatedBundle) => {
@@ -109,8 +137,8 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
       {
         email: user?.email,
         driverId: user?.driverId,
-        assignedJeepneyId: user?.assignedJeepneyId,
-        assignedPlate: user?.assignedPlate,
+        assignedJeepneyId: user?.assignedJeepneyId || 'JEEP-NCR-0482',
+        assignedPlate: user?.assignedPlate || 'NDL-8421',
       }
     );
     return () => unsub();
@@ -153,24 +181,46 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
     };
   }, []);
 
-  // Determine Driver Coordinates: Telemetry coordinate > Device GPS > Corridor anchor
+  const targetJeepneyId = bundle.jeepney?.id || user?.assignedJeepneyId || 'JEEP-NCR-0482';
+  const targetPlate = bundle.jeepney?.plateNumber || user?.assignedPlate || 'NDL-8421';
+
+  // 1. Live synchronized telemetry for the driver's vehicle (prioritizing continuous RTDB updates)
+  const activeDriverTelemetry = useMemo(() => {
+    const foundInLive = liveTelemetries.find(
+      (t) => t.jeepneyId === targetJeepneyId || t.plateNumber === targetPlate || t.jeepneyId === 'JEEP-NCR-0482'
+    );
+    if (foundInLive && foundInLive.currentCoord && foundInLive.currentCoord.length === 2) {
+      return foundInLive;
+    }
+    if (bundle.telemetry && bundle.telemetry.currentCoord && bundle.telemetry.currentCoord.length === 2) {
+      return bundle.telemetry;
+    }
+    return null;
+  }, [liveTelemetries, targetJeepneyId, targetPlate, bundle.telemetry]);
+
+  // 2. Real-time driver vehicle coordinates on Route NV (validated against NaN/null)
   const driverCoordinates: [number, number] = useMemo(() => {
-    if (bundle.telemetry?.currentCoord && bundle.telemetry.currentCoord.length === 2) {
-      return bundle.telemetry.currentCoord;
+    const raw = activeDriverTelemetry?.currentCoord;
+    if (
+      Array.isArray(raw) &&
+      raw.length === 2 &&
+      typeof raw[0] === 'number' &&
+      !isNaN(raw[0]) &&
+      typeof raw[1] === 'number' &&
+      !isNaN(raw[1])
+    ) {
+      return [raw[0], raw[1]];
     }
-    if (deviceGpsCoords) {
-      return deviceGpsCoords;
-    }
-    // Default Manila Corridor coordinate
-    return [14.6720, 121.0330];
-  }, [bundle.telemetry?.currentCoord, deviceGpsCoords]);
+    // Default to Route NV starting waypoint (Malinta Central Terminal)
+    return [14.693004, 120.966322];
+  }, [activeDriverTelemetry]);
 
   // Active Road Corridor: Matched from PRIMARY_JEEPNEY_CORRIDORS (same geometry as passenger-facing)
   const activeCorridor = useMemo(() => {
     const routeId = bundle.jeepney?.assignedRouteId || user?.assignedRouteId || 'route-1';
     // Match corridor or fallback to first transit corridor
     return (
-      PRIMARY_JEEPNEY_CORRIDORS.find((c) => c.id === routeId || c.id === 'elliptical-road') ||
+      PRIMARY_JEEPNEY_CORRIDORS.find((c) => c.id === routeId) || PRIMARY_JEEPNEY_CORRIDORS.find((c) => c.id === 'route-novaliches-valenzuela') ||
       PRIMARY_JEEPNEY_CORRIDORS[0]
     );
   }, [bundle.jeepney?.assignedRouteId, user?.assignedRouteId]);
@@ -198,73 +248,209 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
 
-    // Draw Active Corridor Polyline in Maroon (#800020)
-    if (activeCorridor?.coords && activeCorridor.coords.length > 0) {
-      const polyline = L.polyline(activeCorridor.coords, {
-        color: '#800020',
-        weight: 5,
-        opacity: 0.9,
-        lineJoin: 'round',
-        lineCap: 'round',
-      }).addTo(map);
-      corridorLayerRef.current = polyline;
+    // Listen for manual user dragging to pause auto-follow without aggressive timeouts
+    map.on('dragstart', () => {
+      setIsAutoFollow(false);
+      if (autoFollowTimerRef.current) clearTimeout(autoFollowTimerRef.current);
+    });
+    map.on('zoomstart', () => {
+      isZoomingRef.current = true;
+    });
+    map.on('zoomend', () => {
+      isZoomingRef.current = false;
+    });
+
+    // Subsample waypoints every 3rd point so SVG segments are long enough to render clear, distinct dashed lines
+    const rawCoords =
+      ROUTE_NV_ROAD_PATH && ROUTE_NV_ROAD_PATH.length > 0
+        ? (ROUTE_NV_ROAD_PATH as [number, number][])
+        : (activeCorridor?.coords as [number, number][] || []);
+
+    const corridorCoords: [number, number][] = [];
+    if (rawCoords.length > 40) {
+      for (let i = 0; i < rawCoords.length; i += 3) {
+        corridorCoords.push(rawCoords[i]);
+      }
+      if (corridorCoords[corridorCoords.length - 1] !== rawCoords[rawCoords.length - 1]) {
+        corridorCoords.push(rawCoords[rawCoords.length - 1]);
+      }
+    } else {
+      corridorCoords.push(...rawCoords);
     }
 
-    // Invalidate size on mount to prevent Leaflet render glitches
-    const timer = setTimeout(() => {
-      map.invalidateSize();
-    }, 200);
+    // Dynamic corridor route line is managed reactively starting directly from the vehicle
+
+    // Invalidate size on mount & staggered intervals to prevent blank canvas
+    map.invalidateSize();
+    const t1 = setTimeout(() => map.invalidateSize(), 100);
+    const t2 = setTimeout(() => map.invalidateSize(), 300);
+    const t3 = setTimeout(() => map.invalidateSize(), 700);
 
     return () => {
-      clearTimeout(timer);
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+      if (autoFollowTimerRef.current) clearTimeout(autoFollowTimerRef.current);
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
+      driverMarkerRef.current = null;
+      commuterMarkersRef.current.clear();
+      otherVehiclesMarkersRef.current.clear();
+      corridorLayerRef.current = null;
     };
   }, []);
+
+  // Dynamic Route Visualization: ALWAYS starts directly from the vehicle in the map
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !driverCoordinates || driverCoordinates.length !== 2) return;
+
+    const rawCoords =
+      ROUTE_NV_ROAD_PATH && ROUTE_NV_ROAD_PATH.length > 0
+        ? (ROUTE_NV_ROAD_PATH as [number, number][])
+        : (activeCorridor?.coords as [number, number][] || []);
+
+    if (rawCoords.length < 2) return;
+
+    // Find nearest road waypoint index to driver's current position
+    let nearestIdx = 0;
+    let minDistSq = Infinity;
+    for (let i = 0; i < rawCoords.length; i++) {
+      const pt = rawCoords[i];
+      const dLat = pt[0] - driverCoordinates[0];
+      const dLng = pt[1] - driverCoordinates[1];
+      const distSq = dLat * dLat + dLng * dLng;
+      if (distSq < minDistSq) {
+        minDistSq = distSq;
+        nearestIdx = i;
+      }
+    }
+
+    const nearestPt = rawCoords[nearestIdx];
+    const distToRouteMeters = getDistanceMeters(
+      driverCoordinates[0],
+      driverCoordinates[1],
+      nearestPt[0],
+      nearestPt[1]
+    );
+
+    const tripDir = activeDriverTelemetry?.tripDirection || 'forward';
+    let dynamicCoords: [number, number][];
+
+    const renderPolyline = (coordsToRender: [number, number][]) => {
+      // Subsample every 3rd point for smooth dashed road curves
+      const sampled: [number, number][] = [];
+      for (let i = 0; i < coordsToRender.length; i += 3) {
+        sampled.push(coordsToRender[i]);
+      }
+      if (sampled[sampled.length - 1] !== coordsToRender[coordsToRender.length - 1]) {
+        sampled.push(coordsToRender[coordsToRender.length - 1]);
+      }
+
+      if (!corridorLayerRef.current) {
+        const polyline = L.polyline(sampled, {
+          color: '#800020',
+          weight: 4.5,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round',
+          dashArray: '10, 12',
+        }).addTo(map);
+        corridorLayerRef.current = polyline;
+      } else {
+        corridorLayerRef.current.setLatLngs(sampled);
+      }
+    };
+
+    if (distToRouteMeters <= 400) {
+      // Driver is on the corridor: slice forward from vehicle directly
+      let dynamicCoords: [number, number][];
+      if (tripDir === 'forward') {
+        const aheadSlice = rawCoords.slice(nearestIdx + 1);
+        dynamicCoords = [driverCoordinates, ...aheadSlice];
+      } else {
+        const returnSlice = rawCoords.slice(0, nearestIdx).reverse();
+        dynamicCoords = [driverCoordinates, ...returnSlice];
+      }
+      renderPolyline(dynamicCoords);
+    } else {
+      // Driver is off-corridor (e.g. Quezon City, 12 km away)!
+      // Seamlessly connect the vehicle along genuine Metro Manila street networks (OSRM)
+      // to Route NV, then continue along the authentic franchised MAVANODA corridor!
+      const targetEntry = tripDir === 'forward' ? rawCoords[0] : rawCoords[rawCoords.length - 1];
+      const corridorRemainder = tripDir === 'forward' ? rawCoords : [...rawCoords].reverse();
+
+      fetchRoadApproachRoute(driverCoordinates, targetEntry).then((approach) => {
+        if (approach && approach.coords && approach.coords.length > 0) {
+          const stitched = [...approach.coords, ...corridorRemainder];
+          renderPolyline(stitched);
+        } else {
+          renderPolyline(corridorRemainder);
+        }
+      });
+    }
+  }, [driverCoordinates, activeDriverTelemetry?.tripDirection, activeCorridor]);
+
+  // Continuous Auto-Recenter as vehicle moves throughout the map
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !isAutoFollow || isRecenteringRef.current || isZoomingRef.current) return;
+    // Smooth gliding panTo without altering driver's zoom level
+    map.panTo(driverCoordinates, {
+      animate: true,
+      duration: 0.85,
+      easeLinearity: 0.2,
+    });
+  }, [driverCoordinates, isAutoFollow]);
 
   // Update Driver Marker on Live Location Change
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    const plate = bundle.jeepney?.plateNumber || user?.assignedPlate || 'ΓÇö';
-    const occupiedSeats = bundle.telemetry?.occupiedSeats ?? 0;
-    const totalSeats = bundle.telemetry?.totalSeats ?? bundle.jeepney?.totalSeats ?? 0;
+    const plate = activeDriverTelemetry?.plateNumber || bundle.jeepney?.plateNumber || user?.assignedPlate || 'NDL-8421';
+    const occupiedSeats = activeDriverTelemetry?.occupiedSeats ?? bundle.telemetry?.occupiedSeats ?? 0;
+    const totalSeats = activeDriverTelemetry?.totalSeats ?? bundle.telemetry?.totalSeats ?? bundle.jeepney?.totalSeats ?? 22;
     const isFull = totalSeats > 0 && occupiedSeats >= totalSeats;
 
     const driverIcon = L.divIcon({
       className: 'driver-live-marker',
       html: `
-        <div class="relative w-16 h-16 flex items-center justify-center select-none">
-          <!-- Pulsating Maroon Radar Aura -->
-          <div class="absolute w-16 h-16 rounded-full bg-[#800020]/25 animate-ping pointer-events-none"></div>
-          <!-- Mid Glow Ring -->
-          <div class="absolute w-12 h-12 rounded-full bg-[#800020]/35 pointer-events-none"></div>
-          <!-- Center Jeep Logo Circle Pin with FlowJeep Vehicle Logo -->
-          <div class="relative w-11 h-11 rounded-full bg-white border-2 border-[#800020] shadow-2xl flex items-center justify-center z-10 overflow-hidden p-0.5">
-            <img src="/assets/flowjeep_vehicle_logo.png?v=2" alt="FlowJeep" class="w-full h-full object-contain pointer-events-none select-none" />
+        <div class="relative flex flex-col items-center cursor-pointer select-none filter drop-shadow-lg scale-110 transition-transform">
+          <div class="px-2.5 py-0.5 mb-0.5 bg-white border-2 border-[#800020] rounded-full shadow-md flex items-center space-x-1.5 backdrop-blur-xs whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full ${isFull ? 'bg-red-500' : 'bg-[#800020] animate-pulse'}"></span>
+            <span class="text-[10px] font-mono font-black text-[#800020] tracking-tight">${plate} (YOU)</span>
           </div>
-          <!-- Plate Badge Pill Below -->
-          <div class="absolute -bottom-3 z-20 whitespace-nowrap bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-full border border-slate-200 shadow-xs flex items-center space-x-1">
-            <span class="w-1.5 h-1.5 rounded-full ${isFull ? 'bg-red-500' : 'bg-emerald-500 animate-pulse'}"></span>
-            <span class="text-[10px] font-mono font-black text-slate-800">${plate}</span>
+          <div class="w-10 h-9 flex items-center justify-center">
+            ${traditionalJeepIconSvg}
           </div>
         </div>
       `,
-      iconSize: [64, 64],
-      iconAnchor: [32, 32],
+      iconSize: [70, 52],
+      iconAnchor: [35, 48],
     });
 
-    if (driverMarkerRef.current) {
+    if (driverMarkerRef.current && map.hasLayer(driverMarkerRef.current)) {
       driverMarkerRef.current.setLatLng(driverCoordinates);
       driverMarkerRef.current.setIcon(driverIcon);
+      if (!isInitialCenteredRef.current && activeDriverTelemetry && map) {
+        map.setView(driverCoordinates, 15);
+        isInitialCenteredRef.current = true;
+      }
     } else {
+      if (driverMarkerRef.current) {
+        try { map.removeLayer(driverMarkerRef.current); } catch {}
+      }
       const marker = L.marker(driverCoordinates, {
         icon: driverIcon,
-        zIndexOffset: 1000,
+        zIndexOffset: 2500, // Topmost z-index so jeep is always visible on top
       }).addTo(map);
+
+      // Center map smoothly on the driver's vehicle once telemetry is received
+      if (!isInitialCenteredRef.current && activeDriverTelemetry && map) {
+        map.setView(driverCoordinates, 15);
+        isInitialCenteredRef.current = true;
+      }
 
       marker.bindPopup(`
         <div style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 4px;">
@@ -279,7 +465,7 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
       `);
       driverMarkerRef.current = marker;
     }
-  }, [driverCoordinates, bundle.jeepney, bundle.telemetry, user?.assignedPlate]);
+  }, [driverCoordinates, activeDriverTelemetry, bundle.jeepney, bundle.telemetry, user?.assignedPlate]);
 
   // Synchronize Real Waiting Commuter Markers on Map
   useEffect(() => {
@@ -307,30 +493,38 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
       const isSelected = selectedCommuterId === commuter.pingId;
 
       const commuterIcon = L.divIcon({
-        className: 'waiting-commuter-marker',
+        className: 'custom-passenger-marker passenger-marker-flashing',
         html: `
-          <div class="relative w-14 h-14 flex items-center justify-center cursor-pointer select-none group">
-            <!-- Pulsating Waiting Radar Aura -->
-            <div class="absolute w-14 h-14 rounded-full ${
-              isSelected ? 'bg-red-600/35 border-2 border-red-600' : 'bg-red-500/20 border border-red-500/30'
-            } group-hover:bg-red-500/30 transition-all pointer-events-none"></div>
-            <!-- Center Maroon User Silhouette -->
-            <div class="relative w-7 h-7 rounded-full bg-[#800020] border border-white shadow-md flex items-center justify-center text-white z-10 group-hover:scale-110 transition-transform">
-              <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+          <div class="passenger-beacon-container">
+            <!-- Multi-stage expanding radar ripple rings -->
+            <div class="beacon-ripple ring-1"></div>
+            <div class="beacon-ripple ring-2"></div>
+            <div class="beacon-ripple ring-3"></div>
+            
+            <!-- Center flashing beacon pin with radio waves -->
+            <div class="passenger-beacon-core">
+              <svg class="w-4 h-4 text-white animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+                <circle cx="12" cy="12" r="2" fill="white"/>
+                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+                <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/>
               </svg>
             </div>
           </div>
         `,
-        iconSize: [56, 56],
-        iconAnchor: [28, 28],
+        iconSize: [120, 120],
+        iconAnchor: [60, 60],
       });
 
-      if (commuterMarkersRef.current.has(commuter.pingId)) {
-        const marker = commuterMarkersRef.current.get(commuter.pingId)!;
-        marker.setLatLng(coord);
-        marker.setIcon(commuterIcon);
+      const existingCommuter = commuterMarkersRef.current.get(commuter.pingId);
+      if (existingCommuter && map.hasLayer(existingCommuter)) {
+        existingCommuter.setLatLng(coord);
+        existingCommuter.setIcon(commuterIcon);
       } else {
+        if (existingCommuter) {
+          try { map.removeLayer(existingCommuter); } catch {}
+        }
         const marker = L.marker(coord, { icon: commuterIcon, zIndexOffset: 500 }).addTo(map);
         marker.bindPopup(`
           <div style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 4px;">
@@ -346,7 +540,11 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
         `);
         marker.on('click', () => {
           setSelectedCommuterId(commuter.pingId);
-          showToast(`Selected commuter near ${commuter.pickupStopName || 'corridor'}`);
+          setIsAutoFollow(false);
+          if (autoFollowTimerRef.current) clearTimeout(autoFollowTimerRef.current);
+          autoFollowTimerRef.current = setTimeout(() => {
+            setIsAutoFollow(true);
+          }, 15000);
         });
         commuterMarkersRef.current.set(commuter.pingId, marker);
       }
@@ -366,22 +564,26 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
     otherVehiclesMarkersRef.current.clear();
 
     liveTelemetries.forEach((tel) => {
-      if (tel.jeepneyId === myJeepneyId || !tel.isOnline) return;
+      // Skip the driver's own vehicle! It is rendered by driverMarkerRef!
+      if (tel.jeepneyId === targetJeepneyId || tel.plateNumber === targetPlate || tel.jeepneyId === 'JEEP-NCR-0482' || !tel.isOnline) return;
       if (!tel.currentCoord || tel.currentCoord.length !== 2) return;
 
       const isFull = (tel.occupiedSeats || 0) >= (tel.totalSeats || 22);
       const otherIcon = L.divIcon({
         className: 'custom-jeep-marker',
         html: `
-          <div class="relative flex items-center justify-center cursor-pointer select-none filter drop-shadow-md">
-            <div class="px-2 py-0.5 bg-white border border-[#800020]/25 rounded-full shadow-md flex items-center space-x-1 backdrop-blur-xs">
+          <div class="relative flex flex-col items-center cursor-pointer select-none filter drop-shadow-md">
+            <div class="px-2 py-0.5 mb-0.5 bg-white border border-[#800020]/25 rounded-full shadow-xs flex items-center space-x-1 backdrop-blur-xs whitespace-nowrap">
               <span class="w-1.5 h-1.5 rounded-full ${isFull ? 'bg-red-500' : 'bg-[#800020] animate-pulse'}"></span>
-              <span class="text-[10px] font-mono font-bold text-slate-800">${tel.plateNumber || 'PUV'}</span>
+              <span class="text-[9.5px] font-mono font-bold text-slate-800">${tel.plateNumber || 'PUV'}</span>
+            </div>
+            <div class="w-8 h-7 flex items-center justify-center opacity-85">
+              ${traditionalJeepIconSvg}
             </div>
           </div>
         `,
-        iconSize: [75, 24],
-        iconAnchor: [37, 12],
+        iconSize: [60, 44],
+        iconAnchor: [30, 40],
       });
 
       const marker = L.marker([tel.currentCoord[0], tel.currentCoord[1]], { icon: otherIcon }).addTo(map);
@@ -394,16 +596,44 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
       `);
       otherVehiclesMarkersRef.current.set(tel.jeepneyId, marker);
     });
-  }, [liveTelemetries, bundle.jeepney?.id]);
+  }, [liveTelemetries, bundle.jeepney?.id, targetJeepneyId, targetPlate]);
 
-  // Recenter Map on Driver's Vehicle
+  // Recenter Map on Driver's Vehicle & Re-engage continuous auto-follow
   const handleRecenter = () => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    isRecenteringRef.current = true;
+    setIsAutoFollow(true);
+    if (autoFollowTimerRef.current) clearTimeout(autoFollowTimerRef.current);
+
+    setSelectedCommuterId(null);
+    map.closePopup();
+    map.stop();
+
+    // Reliably recenter without clashing flight animations
+    map.setView(driverCoordinates, 16, { animate: true });
+
+    setTimeout(() => {
+      isRecenteringRef.current = false;
+    }, 600);
+  };
+
+  // Fit camera bounds to show both the Jeep and any waiting commuters
+  const handleFitAll = () => {
     if (!mapInstanceRef.current) return;
-    mapInstanceRef.current.flyTo(driverCoordinates, 16, {
-      duration: 1.2,
-      easeLinearity: 0.25,
+    const points: [number, number][] = [driverCoordinates];
+    waitingCommuters.forEach((c) => {
+      if (c.pickupCoords?.lat && c.pickupCoords?.lng) {
+        points.push([c.pickupCoords.lat, c.pickupCoords.lng]);
+      }
     });
-    showToast('Re-centered on your vehicle');
+    if (points.length > 1) {
+      const bounds = L.latLngBounds(points);
+      mapInstanceRef.current.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
+    } else {
+      handleRecenter();
+    }
   };
 
   const handleZoomIn = () => {
@@ -416,16 +646,33 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
 
   const handleFocusCommuter = (commuter: WaitingCommuterRecord) => {
     setSelectedCommuterId(commuter.pingId);
-    if (mapInstanceRef.current && commuter.pickupCoords) {
-      mapInstanceRef.current.flyTo([commuter.pickupCoords.lat, commuter.pickupCoords.lng], 16.5, {
-        duration: 1.0,
-      });
-      const marker = commuterMarkersRef.current.get(commuter.pingId);
-      if (marker) {
-        marker.openPopup();
+    // Explicitly pause auto-follow so the camera stays on the commuter location!
+    setIsAutoFollow(false);
+    if (autoFollowTimerRef.current) clearTimeout(autoFollowTimerRef.current);
+
+    const map = mapInstanceRef.current;
+    if (map && commuter.pickupCoords) {
+      const lat = Number(commuter.pickupCoords.lat);
+      const lng = Number(commuter.pickupCoords.lng);
+      if (!isNaN(lat) && !isNaN(lng)) {
+        map.stop();
+        map.flyTo([lat, lng], 17, {
+          duration: 0.9,
+          easeLinearity: 0.25,
+        });
+        setTimeout(() => {
+          const marker = commuterMarkersRef.current.get(commuter.pingId);
+          if (marker) {
+            marker.openPopup();
+          }
+        }, 950);
       }
     }
-    showToast(`Navigating to commuter pickup: ${commuter.pickupStopName || 'Corridor'}`);
+
+    // Automatically resume vehicle tracking after 15s of inactivity, or when clicking recenter
+    autoFollowTimerRef.current = setTimeout(() => {
+      setIsAutoFollow(true);
+    }, 15000);
   };
 
   // Processed Waiting Commuters List with Real Computed Distance & Relative Time
@@ -450,9 +697,11 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
     ? processedCommuters
     : processedCommuters.slice(0, 3);
 
-  const routeDisplayName = bundle.route?.name || (bundle.jeepney ? 'Corridor In Progress' : 'No Route Assigned');
-  const routeOrigin = bundle.route?.origin || 'ΓÇö';
-  const routeDestination = bundle.route?.destination || 'ΓÇö';
+  const tripDir = activeDriverTelemetry?.tripDirection || 'forward';
+  const isReturn = tripDir === 'return';
+  const routeDisplayName = bundle.route?.name || activeDriverTelemetry?.routeName || 'Novaliches – Valenzuela via Gen. Luis (Route NV)';
+  const routeOrigin = isReturn ? 'Novaliches' : (bundle.route?.origin ? bundle.route.origin.split(' ')[0] : 'Valenzuela');
+  const routeDestination = isReturn ? 'Valenzuela' : (bundle.route?.destination ? bundle.route.destination.split(' ')[0] : 'Novaliches');
 
   return (
     <div className="relative w-full h-full flex flex-col bg-slate-100 overflow-hidden select-none">
@@ -468,11 +717,11 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
             </div>
             <div className="flex items-center space-x-1.5 truncate">
               <span className="font-bold text-slate-900 text-sm tracking-tight truncate">
-                {routeOrigin !== 'ΓÇö' ? routeOrigin.split(' ')[0] : 'No Route'}
+                {routeOrigin}
               </span>
-              <span className="text-slate-400 font-normal text-sm shrink-0">ΓåÆ</span>
+              <span className="text-slate-400 font-normal text-sm shrink-0">→</span>
               <span className="font-bold text-slate-900 text-sm tracking-tight truncate">
-                {routeDestination !== 'ΓÇö' ? routeDestination.split(' ')[0] : 'Assigned'}
+                {routeDestination}
               </span>
             </div>
           </div>
@@ -513,7 +762,7 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
               <div className="flex justify-between items-center text-xs gap-3">
                 <span className="text-slate-500 shrink-0">Cooperative:</span>
                 <span className="font-bold text-slate-800 text-right truncate">
-                  {user?.cooperative || bundle.jeepney?.cooperative || 'ΓÇö'}
+                  {user?.cooperative || bundle.jeepney?.cooperative || '—'}
                 </span>
               </div>
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-xl font-medium">
@@ -522,7 +771,7 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
                   <span>Active Telemetry</span>
                 </span>
                 <span className="font-mono">
-                  {bundle.telemetry?.speedKmh ? `${Math.round(bundle.telemetry.speedKmh)} km/h` : 'GPS Tracking'}
+                  {activeDriverTelemetry?.speedKmh ? `${Math.round(activeDriverTelemetry.speedKmh)} km/h` : 'GPS Tracking'}
                 </span>
               </div>
             </div>
@@ -530,8 +779,8 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
         )}
       </div>
 
-      {/* 2. Full Leaflet Map Viewport (Same map as Passenger-facing) */}
-      <div ref={mapContainerRef} className="w-full h-full z-0" />
+      {/* 2. Full Leaflet Map Viewport (Edge-to-edge container, cured from collapsing) */}
+      <div ref={mapContainerRef} className="absolute inset-0 w-full h-full z-0" />
 
       {/* 3. Floating Right Map Controls (Positioned at mid-right to prevent any header overlap) */}
       <div className="absolute right-3.5 top-1/2 -translate-y-16 z-[500] flex flex-col space-y-2.5 pointer-events-auto">
@@ -568,14 +817,6 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
         </div>
       </div>
 
-      {/* Interactive Toast Notification */}
-      {toastMessage && (
-        <div className="absolute top-18 left-1/2 -translate-x-1/2 z-[1001] bg-slate-900/90 text-white text-xs px-3.5 py-1.5 rounded-full shadow-lg backdrop-blur-xs flex items-center space-x-1.5 animate-in fade-in duration-150">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* 4. Bottom Sheet Drawer: Real Waiting Passengers from Database (Minimizable) */}
       <div
         className={`absolute bottom-0 inset-x-0 z-[1000] bg-white rounded-t-3xl shadow-[0_-8px_25px_-5px_rgba(0,0,0,0.12)] border-t border-slate-100 px-4 pt-2 transition-all duration-300 ease-in-out ${
@@ -599,7 +840,7 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
             onClick={() => setIsDrawerMinimized((prev) => !prev)}
             className="flex items-center space-x-2 cursor-pointer select-none group"
           >
-            <User className="w-4.5 h-4.5 text-[#800020]" />
+            <Radio className="w-4.5 h-4.5 text-[#800020] animate-pulse" />
             <h2 className="text-sm font-bold text-slate-900 tracking-tight group-hover:text-[#800020] transition-colors">
               Waiting Passengers Near You
             </h2>
@@ -662,8 +903,9 @@ export const DriverMapScreen: React.FC<DriverMapScreenProps> = ({ user }) => {
                     }`}
                   >
                     <div className="flex items-center space-x-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-[#800020] text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <User className="w-4.5 h-4.5 fill-white" />
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#e11d48] to-[#800020] border-2 border-white shadow-md shadow-rose-900/30 flex items-center justify-center text-white shrink-0 relative">
+                        <Radio className="w-4.5 h-4.5 text-white animate-pulse" />
+                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white animate-ping" />
                       </div>
                       <div className="min-w-0">
                         <h3 className="text-xs font-bold text-slate-900 truncate">

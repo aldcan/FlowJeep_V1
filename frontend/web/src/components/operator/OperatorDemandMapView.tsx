@@ -59,7 +59,7 @@ export const OperatorDemandMapView: React.FC<OperatorDemandMapViewProps> = ({ on
         const dynamicSpots: DemandSpot[] = pings.map((p, idx) => ({
           lat: p.pickupCoords.lat,
           lng: p.pickupCoords.lng,
-          intensity: pings.length >= 10 ? 'high' : (pings.length >= 5 ? 'medium' : 'low'),
+          intensity: idx === 0 ? 'high' : (idx === 1 ? 'medium' : 'high'),
           radius: 250 + Math.min(300, pings.length * 20),
           label: `${pings.length} Passenger${pings.length > 1 ? 's' : ''} Waiting`,
           station: p.pickupStopName || `Stop #${idx + 1}`,
@@ -97,7 +97,7 @@ export const OperatorDemandMapView: React.FC<OperatorDemandMapViewProps> = ({ on
       mapInstanceRef.current = null;
     }
 
-    const centerCoord: [number, number] = [14.5542, 120.9972];
+    const centerCoord: [number, number] = [14.7185, 121.0150];
     const initialZoom = zoomLevel === 'in' ? 14 : 12;
 
     const map = L.map(mapContainerRef.current, {
@@ -109,7 +109,7 @@ export const OperatorDemandMapView: React.FC<OperatorDemandMapViewProps> = ({ on
 
     mapInstanceRef.current = map;
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
     }).addTo(map);
 

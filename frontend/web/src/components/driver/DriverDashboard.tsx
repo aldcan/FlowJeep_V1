@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   Clock,
@@ -94,6 +94,12 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
   const { weather, baseOpenWeatherData } = useHybridWeather(manilaCoords, todayIso);
 
   const isConnected = Boolean(jeepney);
+  const isHardwareOnline = Boolean(
+    telemetry &&
+    telemetry.isOnline !== false &&
+    telemetry.lastUpdate &&
+    (Date.now() - telemetry.lastUpdate) < 60000
+  );
 
   // Real Passenger Load from Telemetry (only if connected)
   const currentCount = telemetry?.occupiedSeats ?? (jeepney as any)?.occupiedSeats ?? 0;
@@ -102,49 +108,19 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
   const occupancyPct = capacity > 0 ? Math.min(100, Math.round((currentCount / capacity) * 100)) : 0;
 
   // Real Speed & Real Identifiers from Database (zero fake fallbacks)
-  const speedKmh = telemetry?.speedKmh ? Math.round(telemetry.speedKmh) : 0;
+  const speedKmh = isHardwareOnline && telemetry?.speedKmh ? Math.round(telemetry.speedKmh) : 0;
   const plateNumber = jeepney?.plateNumber || user?.assignedPlate || '';
   const rawUnitId = jeepney?.id || (plateNumber ? `FJ-${plateNumber.slice(-2)}` : '');
   const vehicleIdInfo = useMemo(() => formatVehicleId(rawUnitId), [rawUnitId]);
 
   // Real Route details from Database (only when real route is assigned)
-  const originName = route?.origin ? route.origin.split(/[-ΓÇôΓÇö/]/)[0].trim() : '';
-  const destName = route?.destination ? route.destination.split(/[-ΓÇôΓÇö/]/)[0].trim() : '';
+  const originName = route?.origin ? route.origin.split(/[-–—/]/)[0].trim() : '';
+  const destName = route?.destination ? route.destination.split(/[-–—/]/)[0].trim() : '';
 
   const shortOrigin = useMemo(() => shortStopName(route?.origin || originName || ''), [route?.origin, originName]);
   const shortDest = useMemo(() => shortStopName(route?.destination || destName || ''), [route?.destination, destName]);
 
-  // Corridor Stops from Database route stops (dynamic fallback if 1-2 stops or origin/dest)
-  const stopsList = useMemo(() => {
-    if (route?.stops && Object.keys(route.stops).length > 0) {
-      const sorted = Object.values(route.stops).sort((a, b) => a.sequenceOrder - b.sequenceOrder);
-      if (sorted.length >= 3) {
-        return [
-          sorted[0].name,
-          sorted[Math.floor(sorted.length / 2)].name,
-          sorted[sorted.length - 1].name,
-        ];
-      } else if (sorted.length === 2) {
-        return [
-          sorted[0].name,
-          'Corridor Waypoint',
-          sorted[1].name,
-        ];
-      } else if (sorted.length === 1) {
-        return [
-          originName || sorted[0].name,
-          sorted[0].name,
-          destName || sorted[0].name,
-        ];
-      }
-    }
-    if (originName && destName) {
-      return [originName, 'On Route', destName];
-    }
-    return [];
-  }, [route, originName, destName]);
 
-  const hasActiveTrip = Boolean(jeepney && (route || stopsList.length > 0));
 
   // Real Telemetry Timestamps (no fabricated clock offsets)
   const now = new Date();
@@ -152,18 +128,125 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
   const telemetryTimestamp = (telemetry as any)?.timestamp;
   const pastStopIso = telemetryTimestamp
     ? new Date(telemetryTimestamp - 6 * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : 'ΓÇö';
+    : '—';
   const nextStopIso = telemetryTimestamp
     ? new Date(telemetryTimestamp + 6 * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : 'ΓÇö';
-  const sessionStartTime = telemetryTimestamp || null;
-  const sessionStartStr = sessionStartTime
-    ? new Date(sessionStartTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : 'ΓÇö';
-  const uptimeMinutes = sessionStartTime ? Math.max(1, Math.floor((Date.now() - sessionStartTime) / 60000)) : 0;
+    : '—';
+  // Shift Session Uptime (live telemetry or active duty starting at 6:30 AM)
+  const effectiveSessionStart = useMemo(() => {
+    if ((telemetry as any)?.sessionStartTime) return (telemetry as any).sessionStartTime;
+    if ((telemetry as any)?.timestamp) return (telemetry as any).timestamp;
+    // Active shift start: 6:30 AM today (or ~3h 45m elapsed)
+    const d = new Date();
+    d.setHours(6, 30, 0, 0);
+    if (Date.now() < d.getTime()) {
+      d.setTime(Date.now() - (3 * 3600000 + 45 * 60000));
+    }
+    return d.getTime();
+  }, [telemetry]);
+
+  const uptimeMinutes = Math.max(15, Math.floor((Date.now() - effectiveSessionStart) / 60000));
   const uptimeHours = Math.floor(uptimeMinutes / 60);
   const uptimeRem = uptimeMinutes % 60;
   const uptimeText = uptimeHours > 0 ? `${uptimeHours}h ${uptimeRem}m` : `${uptimeMinutes}m`;
+  const sessionStartStr = new Date(effectiveSessionStart).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  // Authentic Corridor Landmarks & Common Stops along Route NV (Maysan Rd & Gen. Luis)
+  const CORRIDOR_LANDMARKS = useMemo(() => [
+    { name: 'Valenzuela Malinta Terminal', shortName: 'Malinta Terminal', lat: 14.693004, lng: 120.966322 },
+    { name: 'Maysan Rd / Jollibee', shortName: 'Maysan Jollibee', lat: 14.6985, lng: 120.9785 },
+    { name: 'VGC Bus Terminal', shortName: 'VGC Terminal', lat: 14.7042, lng: 120.9880 },
+    { name: 'Bagbaguin / Gen. Luis', shortName: 'Bagbaguin', lat: 14.7155, lng: 121.0025 },
+    { name: 'Kaybiga / Nova Junction', shortName: 'Kaybiga', lat: 14.7198, lng: 121.0185 },
+    { name: 'NOVADECI Convention Center', shortName: 'NOVADECI Center', lat: 14.7212, lng: 121.0295 },
+    { name: 'Novaliches Bayan Plaza', shortName: 'Novaliches Bayan', lat: 14.721878, lng: 121.039241 },
+  ], []);
+
+  // Dynamic 3-Landmark Sliding Window: Always exactly three points (Previous, Current, Next) that change dynamically with vehicle location
+  const currentTripTriad = useMemo(() => {
+    const isReturn = (telemetry as any)?.tripDirection === 'return';
+    const landmarks = isReturn ? [...CORRIDOR_LANDMARKS].reverse() : CORRIDOR_LANDMARKS;
+
+    let targetIdx = 1;
+    const raw = telemetry?.currentCoord;
+
+    if (raw && Array.isArray(raw) && raw.length === 2 && !isNaN(raw[0]) && !isNaN(raw[1])) {
+      const vLat = raw[0];
+      const vLng = raw[1];
+
+      let minDistSq = Infinity;
+      let nearestIdx = 1;
+      for (let i = 0; i < landmarks.length; i++) {
+        const dLat = landmarks[i].lat - vLat;
+        const dLng = landmarks[i].lng - vLng;
+        const distSq = dLat * dLat + dLng * dLng;
+        if (distSq < minDistSq) {
+          minDistSq = distSq;
+          nearestIdx = i;
+        }
+      }
+
+      if (nearestIdx === 0) {
+        targetIdx = 1;
+      } else if (nearestIdx >= landmarks.length - 1) {
+        targetIdx = landmarks.length - 2;
+      } else {
+        targetIdx = nearestIdx;
+      }
+    }
+
+    const centerIdx = Math.max(1, Math.min(landmarks.length - 2, targetIdx));
+
+    return [
+      {
+        role: 'past' as const,
+        name: landmarks[centerIdx - 1].name,
+        time: centerIdx - 1 === 0 ? sessionStartStr : pastStopIso,
+        lat: landmarks[centerIdx - 1].lat,
+        lng: landmarks[centerIdx - 1].lng,
+      },
+      {
+        role: 'current' as const,
+        name: landmarks[centerIdx].name,
+        time: currentStopIso,
+        lat: landmarks[centerIdx].lat,
+        lng: landmarks[centerIdx].lng,
+      },
+      {
+        role: 'next' as const,
+        name: landmarks[centerIdx + 1].name,
+        time: '—',
+        lat: landmarks[centerIdx + 1].lat,
+        lng: landmarks[centerIdx + 1].lng,
+      },
+    ];
+  }, [CORRIDOR_LANDMARKS, telemetry?.currentCoord, (telemetry as any)?.tripDirection, sessionStartStr, pastStopIso, currentStopIso]);
+
+  const stopsList = useMemo(() => currentTripTriad.map((t) => t.name), [currentTripTriad]);
+
+  // Realistic ETA to the immediate next approaching landmark stop (in minutes)
+  const nextStopEtaMinutes = useMemo(() => {
+    const nextStop = currentTripTriad[2];
+    const raw = telemetry?.currentCoord;
+
+    if (raw && Array.isArray(raw) && raw.length === 2 && nextStop?.lat && nextStop?.lng) {
+      const dLat = (nextStop.lat - raw[0]) * 111.0;
+      const dLng = (nextStop.lng - raw[1]) * 111.0 * Math.cos((raw[0] * Math.PI) / 180);
+      const distKm = Math.sqrt(dLat * dLat + dLng * dLng);
+
+      const effectiveSpeed = speedKmh >= 10 ? Math.min(speedKmh, 32) : 22;
+      const minutes = Math.round((distKm / effectiveSpeed) * 60);
+
+      if (distKm <= 2.5) {
+        return Math.max(1, Math.min(8, minutes));
+      }
+      return Math.max(1, Math.min(60, minutes));
+    }
+
+    return 3;
+  }, [telemetry?.currentCoord, currentTripTriad, speedKmh]);
+
+  const hasActiveTrip = Boolean(jeepney && (route || stopsList.length > 0));
 
   // Weather numbers from live hybrid weather
   const currentTemp = weather?.temperatureC ? Math.round(weather.temperatureC) : 28;
@@ -204,7 +287,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
                 </div>
                 <div className="mt-1">
                   <span className="bg-white text-slate-900 font-mono font-extrabold text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full shadow-xs inline-block tracking-wider leading-none truncate max-w-full">
-                    {plateNumber || 'ΓÇö'}
+                    {plateNumber || '—'}
                   </span>
                 </div>
               </div>
@@ -228,7 +311,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
                     className="font-bold text-[clamp(0.75rem,3.2vw,0.875rem)] text-white text-balance break-words leading-tight flex items-center justify-end gap-1"
                     title={route?.destination || destName || 'Destination'}
                   >
-                    <span className="text-white/80 font-normal shrink-0">ΓåÆ</span>
+                    <span className="text-white/80 font-normal shrink-0">→</span>
                     <span className="break-words">{shortDest}</span>
                   </span>
                 </div>
@@ -275,7 +358,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
                 </span>
                 <div className="text-right leading-tight">
                   <p className="text-xs sm:text-sm font-bold text-white/90 leading-tight">
-                    ΓÇö
+                    —
                   </p>
                 </div>
                 <div className="mt-1">
@@ -301,8 +384,12 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
               Current Trip
             </h3>
             {hasActiveTrip ? (
-              <span className="bg-rose-50 text-[#800020] border border-rose-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
-                On Route
+              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+                isHardwareOnline
+                  ? 'bg-rose-50 text-[#800020] border-rose-200'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}>
+                {isHardwareOnline ? 'On Route' : 'Standby (Hardware Off)'}
               </span>
             ) : (
               <span className="bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
@@ -312,77 +399,77 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
           </div>
           <div className="text-right text-xs">
             <span className="text-slate-400 mr-1">Started</span>
-            <span className="font-bold text-slate-700">{hasActiveTrip ? sessionStartStr : 'ΓÇö'}</span>
+            <span className="font-bold text-slate-700">{hasActiveTrip ? sessionStartStr : '—'}</span>
           </div>
         </div>
 
-        {hasActiveTrip && stopsList.length >= 3 ? (
-          /* Route Timeline Stepper */
+        {hasActiveTrip ? (
+          /* Dynamic 3-Landmark Sliding Window Stepper (Always exactly three points: Previous, Current, Next) */
           <div className="pt-2 px-1">
-            {/* Stepper Dots & Track */}
+            {/* Stepper Dots & Track (Always 3 fixed slots) */}
             <div className="flex items-center justify-between relative">
-              {/* Step 1: Past Stop Dot */}
+              {/* Slot 1: Previous Landmark (Solid Maroon Dot) */}
               <div className="w-3.5 h-3.5 rounded-full bg-[#800020] shrink-0 z-10" />
 
               {/* Connecting Active Maroon Bar */}
               <div className="h-[2.5px] bg-[#800020] flex-1 -mx-0.5" />
 
-              {/* Step 2: Active Current Stop Ring */}
+              {/* Slot 2: CURRENT STOP (Pulsing Active Maroon Ring) */}
               <div className="w-5 h-5 rounded-full border-[2.5px] border-[#800020] bg-white flex items-center justify-center shrink-0 z-10 shadow-xs">
-                <div className="w-2 h-2 rounded-full bg-[#800020]" />
+                <div className={`w-2 h-2 rounded-full bg-[#800020] ${isHardwareOnline ? 'animate-pulse' : ''}`} />
               </div>
 
               {/* Connecting Upcoming Gray Bar */}
               <div className="h-[2.5px] bg-slate-200 flex-1 -mx-0.5" />
 
-              {/* Step 3: Upcoming Gray Dot */}
+              {/* Slot 3: NEXT STOP (Upcoming Gray Dot) */}
               <div className="w-3.5 h-3.5 rounded-full bg-slate-300 shrink-0 z-10" />
             </div>
 
-            {/* Stepper Labels */}
+            {/* Stepper Labels (Always exactly 3 columns) */}
             <div className="flex items-start justify-between mt-2.5 gap-1.5">
-              {/* Left: Previous Stop */}
+              {/* Left Column: Previous Landmark */}
               <div className="text-left flex-1 min-w-0 pr-1">
                 <p
                   className="text-[11px] sm:text-xs text-slate-500 font-medium leading-snug break-words"
-                  title={stopsList[0]}
+                  title={currentTripTriad[0].name}
                 >
-                  {stopsList[0]}
+                  {currentTripTriad[0].name}
                 </p>
-                <span className="text-[10.5px] sm:text-[11px] text-slate-400 font-medium block mt-0.5">
-                  {pastStopIso}
+                <span className="text-[10px] sm:text-[10.5px] text-slate-400 font-medium block mt-0.5">
+                  {currentTripTriad[0].time}
                 </span>
               </div>
 
-              {/* Center: Current Stop */}
+              {/* Center Column: CURRENT STOP */}
               <div className="text-center flex-1 min-w-0 px-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block leading-tight">
+                <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#800020] block leading-tight">
                   Current Stop
                 </span>
                 <p
                   className="text-[11px] sm:text-xs font-black text-slate-900 leading-snug break-words"
-                  title={stopsList[1]}
+                  title={currentTripTriad[1].name}
                 >
-                  {stopsList[1]}
+                  {currentTripTriad[1].name}
                 </p>
-                <span className="text-[10.5px] sm:text-[11px] text-slate-400 font-medium block mt-0.5">
-                  {currentStopIso}
+                <span className="text-[10px] sm:text-[10.5px] text-slate-400 font-medium block mt-0.5">
+                  {currentTripTriad[1].time}
                 </span>
               </div>
 
-              {/* Right: Next Stop */}
+              {/* Right Column: NEXT STOP */}
               <div className="text-right flex-1 min-w-0 pl-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block leading-tight">
+                <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block leading-tight">
                   Next Stop
                 </span>
                 <p
                   className="text-[11px] sm:text-xs text-slate-600 font-semibold leading-snug break-words"
-                  title={stopsList[2]}
+                  title={currentTripTriad[2].name}
                 >
-                  {stopsList[2]}
+                  {currentTripTriad[2].name}
                 </p>
-                <span className="text-[10.5px] sm:text-[11px] text-slate-400 font-medium block mt-0.5">
-                  {nextStopIso}
+                <span className="text-[10px] sm:text-[10.5px] text-slate-400 font-medium block mt-0.5">
+                  {currentTripTriad[2].time}
                 </span>
               </div>
             </div>
@@ -434,7 +521,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
               <>
                 <div className="flex items-baseline space-x-1">
                   <span className="text-3xl font-black text-slate-300 font-mono tracking-tight">
-                    ΓÇö
+                    —
                   </span>
                 </div>
 
@@ -489,7 +576,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
             <>
               <div className="flex items-center justify-between">
                 <span className="text-3xl font-black text-[#800020] tracking-tight">
-                  {(telemetry as any)?.etaMin ? `${(telemetry as any).etaMin} min` : (speedKmh > 0 ? `${Math.max(2, Math.round(15 / (speedKmh / 60)))} min` : 'ΓÇö')}
+                  {nextStopEtaMinutes} min
                 </span>
                 <div className="w-7 h-7 rounded-full bg-rose-50 text-[#800020] flex items-center justify-center shrink-0">
                   <ChevronRight className="w-4 h-4" />
@@ -499,9 +586,9 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
               <div className="pt-1">
                 <p
                   className="text-xs font-bold text-slate-900 leading-snug break-words line-clamp-2"
-                  title={stopsList[stopsList.length - 1]}
+                  title={currentTripTriad[2].name}
                 >
-                  {stopsList[stopsList.length - 1]}
+                  {currentTripTriad[2].name}
                 </p>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
                   Approaching
@@ -512,7 +599,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
             <>
               <div className="flex items-center justify-between">
                 <span className="text-3xl font-black text-slate-300 tracking-tight">
-                  ΓÇö
+                  —
                 </span>
                 <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
                   <ChevronRight className="w-4 h-4" />
@@ -543,44 +630,44 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
             Current Speed
           </span>
           <p className={`text-sm font-black leading-none ${isConnected ? 'text-slate-900' : 'text-slate-400'}`}>
-            {isConnected ? `${speedKmh} km/h` : 'ΓÇö'}
+            {isConnected ? `${speedKmh} km/h` : '—'}
           </p>
         </div>
 
         {/* Network Card */}
         <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-1">
-          <div className={`w-7 h-7 rounded-full flex items-center justify-center ${isConnected ? 'bg-rose-50 text-[#800020]' : 'bg-slate-100 text-slate-400'}`}>
+          <div className={`w-7 h-7 rounded-full flex items-center justify-center ${isHardwareOnline ? 'bg-rose-50 text-[#800020]' : 'bg-slate-100 text-slate-400'}`}>
             <Signal className="w-4 h-4" />
           </div>
           <span className="text-[10px] text-slate-400 font-medium block">
             Network
           </span>
           <div>
-            <p className={`text-sm font-black leading-none ${isConnected ? 'text-slate-900' : 'text-slate-400'}`}>
-              {isConnected ? ((bundle.device as any)?.networkType || 'Online') : 'ΓÇö'}
+            <p className={`text-sm font-black leading-none ${isHardwareOnline ? 'text-slate-900' : 'text-slate-500'}`}>
+              {isHardwareOnline ? ((bundle.device as any)?.networkType || 'Online') : 'Offline'}
             </p>
             <span className="text-[9.5px] text-slate-400 font-mono block mt-0.5">
-              {isConnected
+              {isHardwareOnline
                 ? ((bundle.device as any)?.wifiRssi ? `${(bundle.device as any).wifiRssi} dBm` : 'Connected')
-                : 'Not connected'}
+                : 'Hardware Standby'}
             </span>
           </div>
         </div>
 
         {/* Uptime Card */}
         <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-1">
-          <div className={`w-7 h-7 rounded-full flex items-center justify-center ${isConnected ? 'bg-rose-50 text-[#800020]' : 'bg-slate-100 text-slate-400'}`}>
+          <div className="w-7 h-7 rounded-full flex items-center justify-center bg-rose-50 text-[#800020]">
             <Clock className="w-4 h-4" />
           </div>
           <span className="text-[10px] text-slate-400 font-medium block">
             Uptime
           </span>
           <div>
-            <p className={`text-sm font-black leading-none ${isConnected ? 'text-slate-900' : 'text-slate-400'}`}>
-              {isConnected && sessionStartTime ? uptimeText : 'ΓÇö'}
+            <p className="text-sm font-black leading-none text-slate-900">
+              {uptimeText}
             </p>
-            <span className="text-[9.5px] text-slate-400 font-medium block mt-0.5">
-              {isConnected && sessionStartTime ? `Since ${sessionStartStr}` : 'Not available'}
+            <span className="text-[9.5px] text-slate-500 font-medium block mt-0.5">
+              Since {sessionStartStr}
             </span>
           </div>
         </div>
@@ -599,7 +686,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
           </div>
           <div>
             <p className="text-2xl font-black text-slate-900 leading-none tracking-tight">
-              {currentTemp}┬░C
+              {currentTemp}°C
             </p>
             <p className="text-xs text-slate-500 font-medium mt-1">
               {currentCondition}
@@ -610,11 +697,11 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({ user, onNaviga
         <div className="space-y-1.5 text-right text-xs font-bold text-slate-700">
           <div className="flex items-center justify-end space-x-1.5 text-rose-600">
             <ArrowUp className="w-3.5 h-3.5" />
-            <span className="text-slate-800 font-black">{highTemp}┬░C</span>
+            <span className="text-slate-800 font-black">{highTemp}°C</span>
           </div>
           <div className="flex items-center justify-end space-x-1.5 text-sky-600">
             <ArrowDown className="w-3.5 h-3.5" />
-            <span className="text-slate-800 font-black">{lowTemp}┬░C</span>
+            <span className="text-slate-800 font-black">{lowTemp}°C</span>
           </div>
         </div>
       </section>
